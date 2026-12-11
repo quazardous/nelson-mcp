@@ -24,14 +24,16 @@ PRESETS = {
         "doc_create", "doc_save", "doc_close", "text_read",
         "nav_heading_content", "text_find", "text_insert", "text_insert_batch",
         "text_set", "text_set_style", "text_delete", "text_duplicate",
-        "image_insert", "link_insert", "table_create", "table_write_cell",
+        "image_insert", "link_insert",
+        "# table_*        (table tools: uncomment to enable the family)",
         "batch_execute", "doc_undo", "doc_redo", "nav_resolve",
         "doc_stats",
     ],
     "writer-read": [
         "doc_list_open", "doc_info", "nav_outline", "text_get_range",
         "text_read", "nav_heading_content", "text_find", "text_search",
-        "doc_stats", "image_list", "table_list", "equation_list",
+        "doc_stats", "image_list", "equation_list",
+        "# table_list     (table tools: uncomment to read tables)",
         "comment_list",
         "nav_resolve", "nav_tree",
     ],
@@ -50,6 +52,20 @@ PRESETS = {
         "doc_save", "text_read", "text_insert", "image_insert",
     ],
 }
+
+
+def parse_tool_lines(tools_text):
+    """Tool names (or family patterns) from an endpoint's textarea.
+
+    One per line; '#' starts a comment, and only the first word counts, so
+    a preset line such as '# table_*  (table tools)' works once uncommented.
+    """
+    names = set()
+    for line in (tools_text or "").splitlines():
+        words = line.split("#", 1)[0].split()
+        if words:
+            names.add(words[0])
+    return names
 
 
 def on_tool_reference():
@@ -83,6 +99,7 @@ def on_create_preset():
 
     tools_list = PRESETS[preset_name]
     tools_text = "\n".join(tools_list)
+    enabled_count = sum(1 for t in tools_list if not t.startswith("#"))
 
     raw = cfg.get("custom_endpoints") or "[]"
     try:
@@ -99,7 +116,7 @@ def on_create_preset():
     msgbox(ctx, "Nelson",
            "Endpoint '/mcp/%s' created with %d tools.\n"
            "Reopen Options to see it."
-           % (preset_name.replace("-", "/"), len(tools_list)))
+           % (preset_name.replace("-", "/"), enabled_count))
 
 
 class MCPModule(ModuleBase):
@@ -188,13 +205,7 @@ class MCPModule(ModuleBase):
             if not ep.get("enabled", True):
                 continue
 
-            # Parse tool filter from textarea (one per line, # comments)
-            tools_text = ep.get("tools", "")
-            tool_filter = set()
-            for line in tools_text.strip().split("\n"):
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    tool_filter.add(line)
+            tool_filter = parse_tool_lines(ep.get("tools", ""))
 
             if not tool_filter:
                 continue  # skip endpoints with no tools defined

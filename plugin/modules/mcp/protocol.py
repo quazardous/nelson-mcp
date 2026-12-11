@@ -156,20 +156,37 @@ class MCPProtocolHandler:
             pass
 
     def _normalise_filter(self, tool_filter):
-        """Map any deprecated tool names in a custom endpoint to current ones."""
+        """Map any deprecated tool names in a custom endpoint to current ones.
+
+        A line holding a wildcard (``table_*``) names a tool family and is
+        kept as a pattern: the whole family can be switched on or off with
+        one line, and tools later added to it follow.
+        """
         if not tool_filter:
             return tool_filter
         resolve = getattr(self.tool_registry, "resolve_alias", None)
-        if resolve is None:
-            return tool_filter
         out = set()
         for name in tool_filter:
-            current = resolve(name)
+            if any(c in name for c in "*?["):
+                out.add(name)
+                continue
+            current = resolve(name) if resolve else None
             if current:
                 log.info("Custom endpoint lists deprecated tool '%s' → '%s'",
                          name, current)
             out.add(current or name)
         return out
+
+    def _allows(self, name):
+        """True when this endpoint exposes the tool *name*."""
+        if not self.tool_filter:
+            return True
+        if name in self.tool_filter:
+            return True
+        import fnmatch
+        return any(fnmatch.fnmatchcase(name, pattern)
+                   for pattern in self.tool_filter
+                   if any(c in pattern for c in "*?["))
 
     # ── Raw handlers (receive GenericRequestHandler) ─────────────────
 
@@ -408,7 +425,7 @@ class MCPProtocolHandler:
         doc_type = self._detect_active_doc_type()
         schemas = self.tool_registry.get_mcp_schemas(doc_type)
         if self.tool_filter:
-            schemas = [s for s in schemas if s["name"] in self.tool_filter]
+            schemas = [s for s in schemas if self._allows(s["name"])]
         return {"tools": schemas}
 
     def _mcp_resources_list(self, params):
@@ -426,7 +443,7 @@ class MCPProtocolHandler:
         # current one so aliases work on filtered endpoints too.
         resolve = getattr(self.tool_registry, "resolve_alias", None)
         canonical = (resolve(tool_name) if resolve else None) or tool_name
-        if self.tool_filter and canonical not in self.tool_filter:
+        if not self._allows(canonical):
             raise ValueError(
                 "Tool '%s' not available on this endpoint" % tool_name)
 

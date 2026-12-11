@@ -19,9 +19,9 @@ config:
       - value: minimal
         label: "Minimal (8 core tools)"
       - value: writer-edit
-        label: "Writer Edit (25 tools)"
+        label: "Writer Edit (23 tools, tables optional)"
       - value: writer-read
-        label: "Writer Read-only (15 tools)"
+        label: "Writer Read-only (14 tools, tables optional)"
       - value: calc
         label: "Calc (20 tools)"
       - value: gallery
@@ -66,4 +66,4 @@ config:
         label: Tools (one per line)
         widget: textarea
         default: ""
-        helper: "Tool names, one per line. Lines starting with # are ignored. Use a preset to pre-fill."
+        helper: "Tool names, one per line. A wildcard names a family: table_* adds every table tool. Lines starting with # are ignored. Use a preset to pre-fill."
