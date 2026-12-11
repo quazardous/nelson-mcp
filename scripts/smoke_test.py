@@ -1623,6 +1623,84 @@ def check_ranges_follow_text_find(h):
             "changes")
 
 
+def check_tables_in_the_body(h):
+    """A table's slot in the body is located, paged and refused as text.
+
+    A table has no getStart(): its page fell back to 1, nav_page_objects
+    listed it on the wrong page, and a paragraph tool aimed at its slot
+    died on a raw UNO traceback. A negative index hit the last paragraph.
+    text_find(start=) skipped the match at that very offset.
+    """
+    h.reset()
+    h.call("doc_create", doc_type="writer")
+    h.call("text_apply_range", target="full", format="html", content=(
+        "<p>Alpha</p><p>Beta</p>"
+        "<p style='page-break-before: always'>Second page</p>"
+        "<table><tr><td>T1</td><td>T2</td></tr></table>"
+        "<p>where x is</p><p>Gamma Gamma</p>"))
+    h.call("equation_insert", formula="x^2", paragraph_index=3,
+           display="inline")
+    problems = []
+
+    # Out of band: the table's page, and its body slot, from UNO. The probe
+    # leaves the view cursor in cell A1 on purpose: a user's cursor sitting
+    # in a table made every tool that saves the cursor fail.
+    truth = h.uno_run(
+        "doc=desktop.getCurrentComponent()\n"
+        "t=doc.getTextTables().getByIndex(0)\n"
+        "vc=doc.getCurrentController().getViewCursor()\n"
+        "vc.gotoRange(t.getCellByName('A1').getStart(),False)\n"
+        "e=doc.getText().createEnumeration();i=0\n"
+        "while e.hasMoreElements():\n"
+        "    if e.nextElement().supportsService('com.sun.star.text.TextTable'):\n"
+        "        break\n"
+        "    i+=1\n"
+        "print(json.dumps({'page':vc.getPage(),'index':i,'name':t.getName()}))")
+    if truth is None:
+        raise Fail("UNO probe failed: %s" % h.uno_last_error)
+    if truth["page"] != 2:
+        raise Fail("fixture: the table should be on page 2: %s" % truth)
+    idx = truth["index"]
+
+    resolved = h.call("nav_resolve", locator="paragraph:%d" % idx)
+    if resolved.get("page") != 2:
+        problems.append("nav_resolve put the table on page %s"
+                        % resolved.get("page"))
+    on2 = h.call("nav_page_objects", page=2).get("tables") or []
+    on1 = h.call("nav_page_objects", page=1).get("tables") or []
+    if truth["name"] not in [t["name"] for t in on2] or on1:
+        problems.append("nav_page_objects: page 1 %s, page 2 %s" % (on1, on2))
+
+    hit = h.call("text_set", paragraph_index=idx, text="x")
+    if hit.get("code") != "not_a_paragraph":
+        problems.append("text_set on the table slot answered %s" % hit)
+    last = h.call("text_set", paragraph_index=-1, text="overwritten")
+    if last.get("status") != "error":
+        problems.append("text_set accepted paragraph_index=-1: %s" % last)
+    body = h.uno_run(
+        "doc=desktop.getCurrentComponent()\n"
+        "print(json.dumps(doc.getText().getString()))")
+    if body is None or "overwritten" in body or "Gamma Gamma" not in body:
+        problems.append("the body changed: %r" % body)
+
+    # Past a break and an equation, a search from a match's own offset
+    # must find that match first.
+    second = h.call("text_find", search="Gamma")["ranges"][1]
+    again = h.call("text_find", search="Gamma", start=second["start"])
+    first = (again.get("ranges") or [{}])[0]
+    if first.get("start") != second["start"]:
+        problems.append("text_find(start=%d) found %s"
+                        % (second["start"], first))
+    part = h.call("text_get_range", scope="range", format="markdown",
+                  start=second["start"], end=second["end"])["content"]
+    if part.strip() != "Gamma":
+        problems.append("range at the second Gamma read %r" % part)
+    if problems:
+        raise Fail("; ".join(problems))
+    return ("table paged and listed on page 2, its slot refused as text, "
+            "index -1 refused, text_find(start=) keeps its match")
+
+
 def check_listing_leaves_documents_alone(h):
     """Nelson reads a document without marking it modified or writing to it.
 
@@ -2454,6 +2532,7 @@ CHECKS = [
     ("equation tools (#49)", check_equation_tools),
     ("reads agree (#48, #49)", check_reads_agree),
     ("ranges follow text_find", check_ranges_follow_text_find),
+    ("tables in the body", check_tables_in_the_body),
     ("open is active (#34)", check_open_is_active),
     ("open twice (#40)", check_open_twice),
     ("open answers questions", check_open_answers_questions),

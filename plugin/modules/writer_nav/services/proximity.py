@@ -332,9 +332,9 @@ class ProximityService:
             for name in text_tables.getElementNames():
                 try:
                     t = text_tables.getByName(name)
-                    anchor = t.getAnchor()
-                    pi = self._doc_svc.find_paragraph_for_range(
-                        anchor, para_ranges, text_obj)
+                    # A table's anchor is not a paragraph range; find
+                    # its slot in the body enumeration instead.
+                    pi = self._doc_svc.find_table_index(doc, t)
                     if start_idx <= pi <= end_idx:
                         tables.append({
                             "name": name,

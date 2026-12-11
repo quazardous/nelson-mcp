@@ -133,7 +133,7 @@ class GetPageObjects(ToolBase):
         try:
             controller = doc.getCurrentController()
             vc = controller.getViewCursor()
-            saved = doc.getText().createTextCursorByRange(vc.getStart())
+            saved = doc_svc.save_view_cursor(vc)
             saved_page = vc.getPage()
             doc.lockControllers()
             try:
@@ -141,8 +141,7 @@ class GetPageObjects(ToolBase):
             finally:
                 doc.unlockControllers()
             # Restore AFTER unlock so viewport actually scrolls back
-            vc.jumpToPage(saved_page)
-            vc.gotoRange(saved, False)
+            doc_svc.restore_view_cursor(vc, saved, saved_page)
             return {"status": "ok", "page": page, **objects}
         except Exception as e:
             return {"status": "error", "error": str(e)}
@@ -172,7 +171,11 @@ def _scan_page_objects(doc, vc, page):
         for name in doc.getTextTables().getElementNames():
             try:
                 t = doc.getTextTables().getByName(name)
-                vc.gotoRange(t.getAnchor(), False)
+                # A table's anchor does not place the cursor in the table;
+                # its first cell does.
+                names = t.getCellNames()
+                vc.gotoRange(t.getCellByName(names[0]).getStart()
+                             if names else t.getAnchor(), False)
                 if vc.getPage() == page:
                     tables.append({
                         "name": name,

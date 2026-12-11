@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Custom endpoints take tool families.** A wildcard line names a family:
+  `table_*` exposes every table tool, including ones added later, and
+  removing the line takes them all away. The `writer-edit` and
+  `writer-read` presets now leave tables out, with a commented `table_*`
+  (`table_list`) line to switch them on. Only the first word of a line
+  counts, and `#` starts a comment anywhere on it.
+
+### Fixed
+
+Several of these were found and reported in Tekno125's fork of Nelson.
+
+- **Range offsets drifted on Windows.** A cursor writes a paragraph break
+  as the platform's line end, two characters on Windows, one elsewhere;
+  offsets assumed one everywhere, so on Windows every `text_find` →
+  `text_get_range` / `text_apply_range` round trip moved a character per
+  paragraph. The break is now measured.
+- **`text_find(start=...)` skipped the match at that very offset** after
+  an equation (and on Windows after any paragraph break): it moved there
+  with `goRight()`. The start is now placed by measuring, like ranges.
+- **A table was reported on page 1** by `nav_resolve`, `nav_page_objects`,
+  `nav_goto_page` and the search page map: a table has no `getStart()`,
+  and the error fell back to page 1. Its first cell is used now, and
+  `nav_surroundings` finds a table's slot in the body instead of dropping
+  it from its `tables`.
+- **Navigation tools failed while the cursor was in a table cell.** Saving
+  the view cursor built a range in the body text, which cannot hold a
+  cell; `nav_page_objects` and others returned an error. The cursor is now
+  saved in its own text and restored exactly.
+- **A paragraph tool aimed at a table's slot** (`text_set`,
+  `text_set_style`, `text_insert_batch`, `link_insert`, `table_create`)
+  died on a raw UNO traceback; it now answers `not_a_paragraph`.
+- **`paragraph_index: -1` hit the last paragraph** instead of being
+  refused.
+- A missing paragraph target now says how to start an empty document
+  (`paragraph_index=0`, or `text_apply_range(target='full')`).
+
 ### Documentation
 
 - `docs/known-issues.md`: what a DOCX round trip does to equation names

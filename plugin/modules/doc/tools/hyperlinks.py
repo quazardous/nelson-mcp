@@ -245,6 +245,9 @@ class InsertHyperlink(ToolBase):
                 target, _ = doc_svc.find_paragraph_element(doc, paragraph_index)
                 if target is None:
                     return {"status": "error", "message": "Paragraph not found."}
+                refused = doc_svc.not_a_paragraph(target, paragraph_index)
+                if refused:
+                    return refused
                 cursor = doc_text.createTextCursorByRange(target.getEnd())
             else:
                 cursor = doc_text.createTextCursor()

@@ -253,7 +253,8 @@ class CreateTable(ToolBase):
             if paragraph_index is None:
                 return {
                     "status": "error",
-                    "message": "Provide locator or paragraph_index.",
+                    "code": "invalid_params",
+                    "message": "A target is required: give paragraph_index or locator.",
                 }
 
             # Find the target paragraph element
@@ -263,6 +264,9 @@ class CreateTable(ToolBase):
                     "status": "error",
                     "message": "Paragraph %d not found." % paragraph_index,
                 }
+            refused = doc_svc.not_a_paragraph(target, paragraph_index)
+            if refused:
+                return refused
 
             # Create and insert the table
             table = doc.createInstance("com.sun.star.text.TextTable")

@@ -636,6 +636,10 @@ class DocumentService(ServiceBase):
         Uses cached para_ranges when available to avoid O(n) scan.
         """
         cache = DocumentCache.get(model)
+        if para_index is None or para_index < 0:
+            # A negative index would count from the end of the list and
+            # silently hit the last paragraph.
+            return None, len(self.get_paragraph_ranges(model))
         if cache.para_ranges is not None:
             if para_index < len(cache.para_ranges):
                 return cache.para_ranges[para_index], len(cache.para_ranges)
@@ -645,6 +649,27 @@ class DocumentService(ServiceBase):
         if para_index < len(para_ranges):
             return para_ranges[para_index], len(para_ranges)
         return None, len(para_ranges)
+
+    @staticmethod
+    def not_a_paragraph(element, index):
+        """An error for a body slot that is a table, else None.
+
+        A table takes a slot in the paragraph enumeration but is not a text
+        range: writing to it failed with a raw UNO traceback.
+        """
+        try:
+            if element.supportsService("com.sun.star.text.Paragraph"):
+                return None
+        except Exception:
+            pass
+        return {
+            "status": "error",
+            "code": "not_a_paragraph",
+            "message": "Element %d is a table, not a paragraph." % index,
+            "hint": ("Target an adjacent paragraph index, or use the "
+                     "table_* tools for the table."),
+            "retryable": False,
+        }
 
     def annotate_pages(self, nodes, model):
         """Recursively add 'page' field to heading tree nodes.
@@ -656,7 +681,7 @@ class DocumentService(ServiceBase):
         try:
             controller = model.getCurrentController()
             vc = controller.getViewCursor()
-            saved = model.getText().createTextCursorByRange(vc.getStart())
+            saved = self.save_view_cursor(vc)
             saved_page = vc.getPage()
             para_ranges = self.get_paragraph_ranges(model)
             model.lockControllers()
@@ -665,8 +690,7 @@ class DocumentService(ServiceBase):
             finally:
                 model.unlockControllers()
             # Restore AFTER unlock so viewport actually scrolls back
-            vc.jumpToPage(saved_page)
-            vc.gotoRange(saved, False)
+            self.restore_view_cursor(vc, saved, saved_page)
         except Exception:
             pass
 
@@ -779,28 +803,86 @@ class DocumentService(ServiceBase):
 
     # ── Page helpers ───────────────────────────────────────────────
 
-    def get_page_for_paragraph(self, model, para_index):
-        """Return page number for a paragraph by index.
+    @staticmethod
+    def save_view_cursor(vc):
+        """A copy of the view cursor's position, wherever it is.
 
-        Uses cached para_ranges for O(1) lookup and saves/restores
-        both cursor position and page to prevent viewport jumping.
+        Built in the cursor's own text: the body text cannot hold a range
+        from a table cell, frame or header, and asking it to raised, which
+        made every tool that saves the cursor fail while the user's cursor
+        sat in a table. None if even that fails.
         """
         try:
-            controller = model.getCurrentController()
-            vc = controller.getViewCursor()
+            return vc.getText().createTextCursorByRange(vc.getStart())
+        except Exception:
+            return None
+
+    @staticmethod
+    def restore_view_cursor(vc, saved, saved_page):
+        """Put the view cursor back; call it after unlockControllers()."""
+        try:
+            vc.jumpToPage(saved_page)
+        except Exception:
+            pass
+        if saved is not None:
+            try:
+                vc.gotoRange(saved, False)
+            except Exception:
+                pass
+
+    def find_table_index(self, model, table):
+        """Body index of a text table, or -1.
+
+        A table takes one slot in the body enumeration, but its anchor is
+        not a paragraph range: find_paragraph_for_range() cannot place it.
+        Tables in frames, headers or cells are not in the body: -1.
+        """
+        try:
+            name = table.getName()
+        except Exception:
+            return -1
+        for i, element in enumerate(self.get_paragraph_ranges(model)):
+            try:
+                if element.supportsService("com.sun.star.text.TextTable") \
+                        and element.getName() == name:
+                    return i
+            except Exception:
+                continue
+        return -1
+
+    @staticmethod
+    def element_start(element):
+        """A text range where *element* starts, for the view cursor.
+
+        A table has no getStart(): use its first cell, else its anchor.
+        """
+        if element.supportsService("com.sun.star.text.TextTable"):
+            names = element.getCellNames()
+            if names:
+                return element.getCellByName(names[0]).getStart()
+            return element.getAnchor()
+        return element.getStart()
+
+    def get_page_for_paragraph(self, model, para_index):
+        """Return page number for a body element (paragraph or table).
+
+        Saves and restores the view cursor itself, not just its page.
+        """
+        try:
+            vc = model.getCurrentController().getViewCursor()
             saved_page = vc.getPage()
+            saved = self.save_view_cursor(vc)
             para_ranges = self.get_paragraph_ranges(model)
-            if para_index >= len(para_ranges):
+            if not 0 <= para_index < len(para_ranges):
                 return 1
             model.lockControllers()
             try:
-                vc.gotoRange(para_ranges[para_index].getStart(), False)
+                vc.gotoRange(self.element_start(para_ranges[para_index]),
+                             False)
                 page = vc.getPage()
             finally:
                 model.unlockControllers()
-            # Restore viewport to original page
-            if vc.getPage() != saved_page:
-                vc.jumpToPage(saved_page)
+            self.restore_view_cursor(vc, saved, saved_page)
             return page
         except Exception:
             return 1
@@ -829,7 +911,7 @@ class DocumentService(ServiceBase):
         try:
             controller = model.getCurrentController()
             vc = controller.getViewCursor()
-            saved = model.getText().createTextCursorByRange(vc.getStart())
+            saved = self.save_view_cursor(vc)
             saved_page = vc.getPage()
             model.lockControllers()
             try:
@@ -838,8 +920,7 @@ class DocumentService(ServiceBase):
             finally:
                 model.unlockControllers()
             # Restore AFTER unlock
-            vc.jumpToPage(saved_page)
-            vc.gotoRange(saved, False)
+            self.restore_view_cursor(vc, saved, saved_page)
             return count
         except Exception:
             return 0

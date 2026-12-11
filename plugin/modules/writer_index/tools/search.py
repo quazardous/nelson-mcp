@@ -125,11 +125,12 @@ def _build_page_map(doc):
     if doc_url in _page_map_cache:
         return _page_map_cache[doc_url]
 
+    from plugin.modules.core.services.document import DocumentService
     page_map = {}
     try:
         controller = doc.getCurrentController()
         vc = controller.getViewCursor()
-        saved = doc.getText().createTextCursorByRange(vc.getStart())
+        saved = DocumentService.save_view_cursor(vc)
         saved_page = vc.getPage()
         doc.lockControllers()
         try:
@@ -139,7 +140,7 @@ def _build_page_map(doc):
             while enum.hasMoreElements():
                 para = enum.nextElement()
                 try:
-                    vc.gotoRange(para.getStart(), False)
+                    vc.gotoRange(DocumentService.element_start(para), False)
                     page_map[idx] = vc.getPage()
                 except Exception:
                     pass
@@ -147,8 +148,7 @@ def _build_page_map(doc):
         finally:
             doc.unlockControllers()
         # Restore AFTER unlock so viewport actually scrolls back
-        vc.jumpToPage(saved_page)
-        vc.gotoRange(saved, False)
+        DocumentService.restore_view_cursor(vc, saved, saved_page)
     except Exception:
         pass
 

@@ -496,15 +496,17 @@ def find_text_ranges(model, ctx, search, start=0, limit=None,
         sd.SearchCaseSensitive = case_sensitive
 
         text = model.getText()
-        cursor = text.createTextCursor()
-        cursor.gotoStart(False)
         if start > 0:
-            _GO_RIGHT_CHUNK = 8192
-            remaining = start
-            while remaining > 0:
-                n = min(remaining, _GO_RIGHT_CHUNK)
-                cursor.goRight(n, False)
-                remaining -= n
+            # Place the start by measuring, as text_get_range does: goRight
+            # steps over objects that count no character (equations) and
+            # counts a Windows paragraph break as one step for two
+            # characters, so it overshot and skipped the match at *start*.
+            from plugin.modules.writer.ops import body_offsets, position_at
+            point = position_at(text, body_offsets(text), start)
+            cursor = text.createTextCursorByRange(point)
+        else:
+            cursor = text.createTextCursor()
+            cursor.gotoStart(False)
 
         # Searching finds tracked deletions too; flag those matches, as the
         # text no longer reads that way (GitHub #48).

@@ -47,12 +47,19 @@ it. A comparison made before the reopen does not see these changes.
 
 Offsets from `text_find` are the length of the body text before a point,
 as LibreOffice's `getString()` counts it: table cells and tracked deletions
-count, paragraph breaks count one each, equations and other objects anchored
-as characters count nothing. `text_get_range(scope="range")` and
-`text_apply_range(target="range")` used to move there with `goRight()`,
-which steps over objects too, so every range after an equation drifted.
-They now find the position by measuring (`ops.position_at`), and a range
-that starts or ends inside a table takes the whole table.
+count, equations and other objects anchored as characters count nothing,
+and a paragraph break counts as the platform writes a line end: **one**
+character on Linux and macOS, **two** (`\r\n`) on Windows. The same
+document therefore gives different offsets on Windows; they stay consistent
+within one instance, which is all a `text_find` → range round trip needs.
+`text_get_range(scope="range")` and `text_apply_range(target="range")` used
+to move there with `goRight()`, which steps over objects too, so every range
+after an equation drifted. They now find the position by measuring
+(`ops.position_at`); the break length is measured rather than assumed, as
+it once counted one on every platform and drifted a character per paragraph
+on Windows. `text_find(start=...)` places its start the same way: with
+`goRight()` it skipped the match at that very offset. A range that starts or
+ends inside a table takes the whole table.
 
 **Still open**: a `text_find` match inside a table cell reports an offset
 counted from the start of that cell, not of the body, so it cannot be used

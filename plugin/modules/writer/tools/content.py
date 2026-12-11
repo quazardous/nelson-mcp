@@ -511,7 +511,8 @@ class InsertAtParagraph(ToolBase):
     name = "text_insert"
     aliases = ["insert_at_paragraph"]
     description = (
-        "Insert a paragraph of text at a paragraph index or locator. This "
+        "Insert a paragraph of text at a paragraph index or locator (one is "
+        "required). This "
         "adds text, it does not replace any. To replace one paragraph use "
         "text_set; for a larger rewrite use text_apply_range."
     )
@@ -559,7 +560,7 @@ class InsertAtParagraph(ToolBase):
         position = kwargs.get("position", "before")
 
         if para_index is None:
-            return {"status": "error", "message": "Provide locator or paragraph_index."}
+            return dict(_NO_TARGET)
 
         doc_svc = ctx.services.document
         para_ranges = doc_svc.get_paragraph_ranges(ctx.doc)
@@ -666,14 +667,16 @@ class SetParagraphText(ToolBase):
         text = kwargs.get("text", "")
         para_index = _resolve_para_index(ctx, kwargs)
         if para_index is None:
-            return {"status": "error",
-                    "message": "Provide locator or paragraph_index."}
+            return dict(_NO_TARGET)
 
         doc_svc = ctx.services.document
         target, _ = doc_svc.find_paragraph_element(ctx.doc, para_index)
         if target is None:
             return {"status": "error",
                     "message": "Paragraph %d not found." % para_index}
+        refused = doc_svc.not_a_paragraph(target, para_index)
+        if refused:
+            return refused
 
         refused = _refuse_if_equations(target, para_index)
         if refused:
@@ -740,14 +743,16 @@ class SetParagraphStyle(ToolBase):
         style = kwargs.get("style", "")
         para_index = _resolve_para_index(ctx, kwargs)
         if para_index is None:
-            return {"status": "error",
-                    "message": "Provide locator or paragraph_index."}
+            return dict(_NO_TARGET)
 
         doc_svc = ctx.services.document
         target, _ = doc_svc.find_paragraph_element(ctx.doc, para_index)
         if target is None:
             return {"status": "error",
                     "message": "Paragraph %d not found." % para_index}
+        refused = doc_svc.not_a_paragraph(target, para_index)
+        if refused:
+            return refused
 
         resolved_style = _resolve_style_name(ctx.doc, style)
         old_style = target.getPropertyValue("ParaStyleName")
@@ -802,8 +807,7 @@ class DeleteParagraph(ToolBase):
     def execute(self, ctx, **kwargs):
         para_index = _resolve_para_index(ctx, kwargs)
         if para_index is None:
-            return {"status": "error",
-                    "message": "Provide locator or paragraph_index."}
+            return dict(_NO_TARGET)
 
         doc_text = ctx.doc.getText()
         enum = doc_text.createEnumeration()
@@ -879,8 +883,7 @@ class DuplicateParagraph(ToolBase):
 
         para_index = _resolve_para_index(ctx, kwargs)
         if para_index is None:
-            return {"status": "error",
-                    "message": "Provide locator or paragraph_index."}
+            return dict(_NO_TARGET)
 
         count = kwargs.get("count", 1)
         if count < 1:
@@ -963,8 +966,7 @@ class CloneHeadingBlock(ToolBase):
 
         para_index = _resolve_para_index(ctx, kwargs)
         if para_index is None:
-            return {"status": "error",
-                    "message": "Provide locator or paragraph_index."}
+            return dict(_NO_TARGET)
 
         # Use writer_tree service to find the heading node and block size
         tree_svc = ctx.services.get("writer_tree")
@@ -1037,7 +1039,8 @@ class InsertParagraphsBatch(ToolBase):
     description = (
         "Insert multiple paragraphs in a single operation. "
         "Each item in paragraphs is {\"text\": \"...\", \"style\": \"...\"}. "
-        "Style is optional."
+        "Style is optional. A target is required: paragraph_index or "
+        "locator (paragraph_index=0 in an empty document)."
     )
     parameters = {
         "type": "object",
@@ -1086,14 +1089,16 @@ class InsertParagraphsBatch(ToolBase):
         position = kwargs.get("position", "after")
         para_index = _resolve_para_index(ctx, kwargs)
         if para_index is None:
-            return {"status": "error",
-                    "message": "Provide locator or paragraph_index."}
+            return dict(_NO_TARGET)
 
         doc_svc = ctx.services.document
         target, _ = doc_svc.find_paragraph_element(ctx.doc, para_index)
         if target is None:
             return {"status": "error",
                     "message": "Paragraph %d not found." % para_index}
+        refused = doc_svc.not_a_paragraph(target, para_index)
+        if refused:
+            return refused
 
         doc_text = ctx.doc.getText()
         cursor = doc_text.createTextCursorByRange(target)
@@ -1199,6 +1204,18 @@ def _preserving_search_replace(model, uno_ctx, new_text, search_string,
         if count > 200:
             break
     return count
+
+
+# The tools that take a paragraph target require one; an agent starting on
+# an empty document tends to send none.
+_NO_TARGET = {
+    "status": "error",
+    "code": "invalid_params",
+    "message": "A target is required: give paragraph_index or locator.",
+    "hint": ("In a new or empty document use paragraph_index=0. To write a "
+             "whole document at once use text_apply_range(target='full')."),
+    "retryable": False,
+}
 
 
 def _refuse_if_equations(paragraph, para_index):

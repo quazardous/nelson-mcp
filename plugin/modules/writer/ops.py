@@ -113,29 +113,69 @@ def get_text_cursor_at_range(model, start, end):
 def body_offsets(text):
     """[(element, is_table, start, end)] for the body, in text_find offsets.
 
-    A paragraph spans its getString() and is followed by one break. A
+    A paragraph spans its getString() and is followed by a break. A
     table's span is measured: the offset of the paragraph after it.
+
+    The break's length is measured too, never assumed: a cursor's
+    getString() writes it as the platform's line end, one character
+    ("\\n") on Linux and macOS, two ("\\r\\n") on Windows.
     """
     layout = []
     enum = text.createEnumeration()
     offset = 0
     after_table = False
+    brk = None
+    prev = None
     while enum.hasMoreElements():
         el = enum.nextElement()
         if el.supportsService("com.sun.star.text.TextTable"):
             layout.append([el, True, offset, None])
             after_table = True
+            prev = None
             continue
         if after_table:
             offset = _measure(text, el.getStart())
-            layout[-1][3] = max(layout[-1][2], offset - 1)
+            if brk is None:
+                brk = paragraph_break_length(text)
+            layout[-1][3] = max(layout[-1][2], offset - brk)
             after_table = False
+        elif prev is not None:
+            if brk is None:
+                brk = _span(text, prev.getEnd(), el.getStart())
+            offset = prev_end + brk
         end = offset + len(el.getString())
         layout.append([el, False, offset, end])
-        offset = end + 1
+        prev, prev_end = el, end
     if after_table:
         layout[-1][3] = layout[-1][2]
     return layout
+
+
+def paragraph_break_length(text):
+    """How many characters a cursor's getString() gives a paragraph break.
+
+    Measured between the first two adjacent paragraphs; a body with no
+    such pair has no break to count, so the platform's line end is only a
+    placeholder there.
+    """
+    enum = text.createEnumeration()
+    prev = None
+    while enum.hasMoreElements():
+        el = enum.nextElement()
+        if el.supportsService("com.sun.star.text.TextTable"):
+            prev = None
+            continue
+        if prev is not None:
+            return _span(text, prev.getEnd(), el.getStart())
+        prev = el
+    import os
+    return len(os.linesep)
+
+
+def _span(text, a, b):
+    cursor = text.createTextCursorByRange(a)
+    cursor.gotoRange(b, True)
+    return len(cursor.getString())
 
 
 def position_at(text, layout, offset, at_end=False):
