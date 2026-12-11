@@ -1623,6 +1623,73 @@ def check_ranges_follow_text_find(h):
             "changes")
 
 
+def check_replace_all_once(h):
+    """Replace-all replaces each match once (GitHub #51).
+
+    It searched again from the top after every replacement: with recording
+    on, the deleted text stays and was found again, and a replacement that
+    contains the search text was found again too, up to 200 times.
+    """
+    h.reset()
+    h.call("doc_create", doc_type="writer")
+    h.call("text_apply_range", target="full", format="html",
+           content="<p>a cat sat</p><p>the cat ran</p>")
+    problems = []
+
+    h.call("change_set", enabled=True)
+    r = h.call("text_apply_range", target="search", search="cat",
+               content="dog", all_matches=True)
+    h.call("change_set", enabled=False)
+    if "Replaced 2 " not in r.get("message", ""):
+        problems.append("tracked replace-all answered %s" % r)
+    changes = h.uno_run(
+        "doc=desktop.getCurrentComponent()\n"
+        "e=doc.getRedlines().createEnumeration();n=0\n"
+        "while e.hasMoreElements():\n"
+        "    e.nextElement();n+=1\n"
+        "print(json.dumps(n))")
+    if changes is None or changes > 4:
+        problems.append("tracked replace-all made %s changes for 2 words"
+                        % changes)
+    h.call("change_accept_all")
+    text = [p["text"] for p in
+            h.call("text_read", start_index=0, count=4)["paragraphs"]]
+    if text[:2] != ["a dog sat", "the dog ran"]:
+        problems.append("tracked replace-all left %r" % text)
+
+    r = h.call("text_apply_range", target="search", search="dog",
+               content="dogs", all_matches=True)
+    text = [p["text"] for p in
+            h.call("text_read", start_index=0, count=4)["paragraphs"]]
+    if "Replaced 2 " not in r.get("message", "") \
+            or text[:2] != ["a dogs sat", "the dogs ran"]:
+        problems.append("replacing dog with dogs: %s, %r" % (r, text))
+
+    # A range taken before an edit is stale after it: expect= refuses it.
+    hit = h.call("text_find", search="ran")["ranges"][0]
+    h.call("text_insert", paragraph_index=0, position="before",
+           text="Intro")
+    stale = h.call("text_apply_range", target="range", start=hit["start"],
+                   end=hit["end"], content="sat", expect=hit["text"])
+    text = [p["text"] for p in
+            h.call("text_read", start_index=0, count=4)["paragraphs"]]
+    if stale.get("code") != "range_mismatch" \
+            or text[:3] != ["Intro", "a dogs sat", "the dogs ran"]:
+        problems.append("stale range with expect: %s, %r" % (stale, text))
+    hit = h.call("text_find", search="ran")["ranges"][0]
+    fresh = h.call("text_apply_range", target="range", start=hit["start"],
+                   end=hit["end"], content="sat", expect=hit["text"])
+    text = [p["text"] for p in
+            h.call("text_read", start_index=0, count=4)["paragraphs"]]
+    if fresh.get("status") != "ok" or text[2] != "the dogs sat":
+        problems.append("fresh range with expect: %s, %r" % (fresh, text))
+    if problems:
+        raise Fail("; ".join(problems))
+    return ("replace-all replaces each match once, with recording on and "
+            "when the new text contains the old; expect= refuses a stale "
+            "range")
+
+
 def check_tables_in_the_body(h):
     """A table's slot in the body is located, paged and refused as text.
 
@@ -2533,6 +2600,7 @@ CHECKS = [
     ("reads agree (#48, #49)", check_reads_agree),
     ("ranges follow text_find", check_ranges_follow_text_find),
     ("tables in the body", check_tables_in_the_body),
+    ("replace-all once", check_replace_all_once),
     ("open is active (#34)", check_open_is_active),
     ("open twice (#40)", check_open_twice),
     ("open answers questions", check_open_answers_questions),

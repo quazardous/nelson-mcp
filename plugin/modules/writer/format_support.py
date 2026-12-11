@@ -464,20 +464,46 @@ def apply_content_at_search(model, ctx, content, search,
         sd.SearchRegularExpression = False
         sd.SearchCaseSensitive = case_sensitive
 
-        count = 0
-        found = model.findFirst(sd)
-        while found:
+        ranges = search_ranges(model, search, all_matches=all_matches,
+                               case_sensitive=case_sensitive)
+        for found in reversed(ranges):
             text_obj = found.getText()
             cursor = text_obj.createTextCursorByRange(found)
             cursor.setString("")
             cursor.insertDocumentFromURL(file_url, filter_props)
-            count += 1
-            if not all_matches:
+        return len(ranges)
+
+
+#: Most matches one replace-all rewrites.
+MAX_REPLACEMENTS = 200
+
+
+def search_ranges(model, search, all_matches=True, case_sensitive=True):
+    """The text ranges a replace should rewrite, in document order.
+
+    All of them are found before anything is written (GitHub #51). Searching
+    again after each replacement found the new text when it contains the
+    old one, and with change recording on found the deleted text, which
+    stays in the document: one match was replaced up to 200 times. Matches
+    inside tracked deletions are left out, as the text no longer reads that
+    way. Callers rewrite from the last range back.
+    """
+    sd = model.createSearchDescriptor()
+    sd.SearchString = search
+    sd.SearchRegularExpression = False
+    sd.SearchCaseSensitive = case_sensitive
+    from plugin.modules.writer import tracked_text
+    deleted = tracked_text.deletions(model)
+
+    ranges = []
+    found = model.findFirst(sd)
+    while found is not None:
+        if not (deleted and tracked_text.in_deletion(found, deleted)):
+            ranges.append(found)
+            if not all_matches or len(ranges) >= MAX_REPLACEMENTS:
                 break
-            found = model.findNext(cursor.getEnd(), sd)
-            if count > 200:
-                break
-        return count
+        found = model.findNext(found.getEnd(), sd)
+    return ranges
 
 
 # ---------------------------------------------------------------------------

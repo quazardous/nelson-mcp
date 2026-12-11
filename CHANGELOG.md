@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- **`text_apply_range(target='range')` takes `expect`**: the text the
+  range should hold, such as the match `text_find` returned. If the
+  document changed and the range holds something else, nothing is written
+  (`range_mismatch`). `text_find` now also returns `count`, and its
+  description names the `ranges` key (GitHub #51).
 - **Custom endpoints take tool families.** A wildcard line names a family:
   `table_*` exposes every table tool, including ones added later, and
   removing the line takes them all away. The `writer-edit` and
@@ -18,6 +23,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 
 Several of these were found and reported in Tekno125's fork of Nelson.
+
+- **Replace-all rewrote one match up to 200 times** (GitHub #51). After
+  each replacement it searched again from the top: with change recording
+  on it found the deleted text, which stays in the document, and a new
+  text containing the old one ("dog" → "dogs") was found again too. All
+  matches are now found first, those inside tracked deletions left out,
+  and each is replaced once. A replace that stops at 200 says so.
 
 - **Range offsets drifted on Windows.** A cursor writes a paragraph break
   as the platform's line end, two characters on Windows, one elsewhere;

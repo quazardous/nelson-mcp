@@ -139,7 +139,8 @@ class ApplyDocumentContent(ToolBase):
         "Insert or replace content. Preferred for partial edits: "
         "target='search' with search= and content=. "
         "For whole doc: target='full'. "
-        "Use target='range' with start/end. "
+        "Use target='range' with start/end from text_find's ranges; pass "
+        "expect= the match's text to refuse a stale range. "
         "Rewriting from Markdown loses what Markdown cannot carry: text "
         "colours, underline, footnotes and merged table cells. On a "
         "formatted document, read and write with format='html', or rewrite "
@@ -178,6 +179,14 @@ class ApplyDocumentContent(ToolBase):
             "end": {
                 "type": "integer",
                 "description": "End character offset. Required for target 'range'.",
+            },
+            "expect": {
+                "type": "string",
+                "description": (
+                    "Target 'range': the text the range should hold, e.g. "
+                    "the 'text' text_find returned. If the document has "
+                    "changed and the range holds something else, nothing "
+                    "is written (code range_mismatch)."),
             },
             "search": {
                 "type": "string",
@@ -250,6 +259,10 @@ class ApplyDocumentContent(ToolBase):
                         " No matches found. Try text_find first, then "
                         "use target='range'."
                     )
+                if all_matches and count >= format_support.MAX_REPLACEMENTS:
+                    msg += (
+                        " Stopped at %d replacements; run it again for "
+                        "the rest." % format_support.MAX_REPLACEMENTS)
                 return {"status": "ok", "message": msg}
             except Exception as exc:
                 return {"status": "error", "message": str(exc)}
@@ -280,6 +293,24 @@ class ApplyDocumentContent(ToolBase):
             end_val = kwargs.get("end")
             if start_val is None or end_val is None:
                 return {"status": "error", "message": "target 'range' requires start and end."}
+            expect = kwargs.get("expect")
+            if expect is not None:
+                from plugin.modules.writer.ops import get_text_cursor_at_range
+                probe = get_text_cursor_at_range(
+                    ctx.doc, int(start_val), int(end_val))
+                held = probe.getString() if probe is not None else None
+                if held != expect:
+                    return {
+                        "status": "error",
+                        "code": "range_mismatch",
+                        "message": ("Range [%s, %s) holds %r, not %r; "
+                                    "nothing was written."
+                                    % (start_val, end_val, held, expect)),
+                        "hint": ("The document changed since the offsets "
+                                 "were taken: run text_find again, or use "
+                                 "target='search'."),
+                        "retryable": True,
+                    }
             try:
                 if use_preserve:
                     from plugin.modules.writer.ops import get_text_cursor_at_range
@@ -334,8 +365,11 @@ class FindText(ToolBase):
     name = "text_find"
     aliases = ["find_text"]
     description = (
-        "Finds text in the document. Returns {start, end, text} per match. "
-        "Use with text_apply_range (search= or target=range)."
+        "Finds text in the document. Returns the matches under 'ranges', "
+        "each {start, end, text}, and their 'count'. Offsets go straight to "
+        "text_get_range and text_apply_range (target='range', with "
+        "expect=text). After an edit, earlier offsets may be stale: find "
+        "again."
     )
     parameters = {
         "type": "object",
@@ -375,7 +409,7 @@ class FindText(ToolBase):
             ctx.doc, ctx.ctx, search,
             start=start, limit=limit, case_sensitive=case_sensitive,
         )
-        result = {"status": "ok", "ranges": ranges}
+        result = {"status": "ok", "ranges": ranges, "count": len(ranges)}
         if any(r.get("in_deletion") for r in ranges):
             result["hint"] = (
                 "Ranges with in_deletion are inside tracked deletions: that "
@@ -1188,22 +1222,12 @@ def _preserving_search_replace(model, uno_ctx, new_text, search_string,
     """Find *search_string* and replace with *new_text* using format-preserving
     character-by-character replacement. Returns the number of replacements.
     """
-    sd = model.createSearchDescriptor()
-    sd.SearchString = search_string
-    sd.SearchRegularExpression = False
-    sd.SearchCaseSensitive = case_sensitive
-
-    count = 0
-    found = model.findFirst(sd)
-    while found:
+    ranges = format_support.search_ranges(
+        model, search_string, all_matches=all_matches,
+        case_sensitive=case_sensitive)
+    for found in reversed(ranges):
         format_support.replace_preserving_format(model, found, new_text, uno_ctx)
-        count += 1
-        if not all_matches:
-            break
-        found = model.findFirst(sd)
-        if count > 200:
-            break
-    return count
+    return len(ranges)
 
 
 # The tools that take a paragraph target require one; an agent starting on
