@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.15.3] — 2026-12-17
+
+Ranges and search work in table cells and on Windows, replace-all
+replaces each match once, and an endpoint can serve every open document
+type.
 
 ### Changed
 
