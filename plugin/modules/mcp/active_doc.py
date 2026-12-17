@@ -26,13 +26,15 @@ _REFRESH_LATER = ("OnUnload", "OnViewClosed", "OnUnfocus")
 class ActiveDocumentWatcher:
     """Snapshot of the active document, refreshed on document events."""
 
-    def __init__(self, doc_svc, on_type_change=None):
+    def __init__(self, doc_svc, on_type_change=None, on_types_change=None):
         self._doc_svc = doc_svc
         self._on_type_change = on_type_change
+        self._on_types_change = on_types_change
         self._lock = threading.Lock()
         self._state = {"known": False, "available": None, "doc_type": None,
                        "doc_id": None, "title": None,
-                       "default_save_dir": None}
+                       "default_save_dir": None,
+                       "open_doc_types": frozenset()}
         self._broadcaster = None
         self._listener = None
 
@@ -59,18 +61,54 @@ class ActiveDocumentWatcher:
             save_dir = self._doc_svc.get_default_save_dir().replace("\\", "/")
         except Exception:
             pass
+        open_types = self._open_doc_types()
         with self._lock:
-            previous = self._state["doc_type"] if self._state["known"] \
+            known = self._state["known"]
+            previous = self._state["doc_type"] if known else _UNSET
+            previous_types = self._state["open_doc_types"] if known \
                 else _UNSET
             self._state = {"known": True, "available": doc is not None,
                            "doc_type": doc_type, "doc_id": doc_id,
-                           "title": title, "default_save_dir": save_dir}
+                           "title": title, "default_save_dir": save_dir,
+                           "open_doc_types": open_types}
         if previous is not _UNSET and previous != doc_type \
                 and self._on_type_change is not None:
             try:
                 self._on_type_change(doc_type)
             except Exception:
                 log.debug("doc type change callback failed", exc_info=True)
+        if previous_types is not _UNSET and previous_types != open_types \
+                and self._on_types_change is not None:
+            try:
+                self._on_types_change(open_types)
+            except Exception:
+                log.debug("open types change callback failed", exc_info=True)
+
+    def _open_doc_types(self):
+        """The types of every open document. Main thread only.
+
+        The Start Center and other non-documents are skipped, as /health
+        skips them.
+        """
+        types = set()
+        try:
+            enum = self._doc_svc._get_desktop().getComponents() \
+                .createEnumeration()
+        except Exception:
+            log.debug("open documents not listed", exc_info=True)
+            return frozenset()
+        while enum.hasMoreElements():
+            try:
+                comp = enum.nextElement()
+                if not comp.supportsService(
+                        "com.sun.star.document.OfficeDocument"):
+                    continue
+                doc_type = self._doc_svc.detect_doc_type(comp)
+                if doc_type:
+                    types.add(doc_type)
+            except Exception:
+                continue
+        return frozenset(types)
 
     def on_event(self, name):
         """Route a document event.

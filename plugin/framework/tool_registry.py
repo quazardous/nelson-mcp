@@ -191,6 +191,24 @@ class ToolRegistry:
         return [to_mcp_schema(t, doc_type)
                 for t in self.tools_for_doc_type(doc_type)]
 
+    def get_mcp_schemas_for_types(self, doc_types):
+        """Schemas for the tools of any type in *doc_types*.
+
+        With one type this is get_mcp_schemas(); with several, a tool's
+        per-type option blocks are all kept, since more than one applies.
+        With none, the tools that need no document.
+        """
+        doc_types = set(doc_types or ())
+        if len(doc_types) <= 1:
+            return self.get_mcp_schemas(next(iter(doc_types), None))
+        seen, schemas = set(), []
+        for doc_type in sorted(doc_types):
+            for tool in self.tools_for_doc_type(doc_type):
+                if tool.name not in seen:
+                    seen.add(tool.name)
+                    schemas.append(to_mcp_schema(tool, None))
+        return schemas
+
     # ── Execution ─────────────────────────────────────────────────────
 
     def execute(self, tool_name, ctx, **kwargs):
@@ -237,7 +255,8 @@ class ToolRegistry:
                 "status": "error",
                 "code": "incompatible_doc_type",
                 "message": err_msg,
-                "hint": "Open a %s document first." % "/".join(tool.doc_types),
+                "hint": ("Open a %s document first, or pass _document to "
+                         "target one." % "/".join(tool.doc_types)),
                 "retryable": False,
             }
 

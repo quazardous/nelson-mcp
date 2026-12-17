@@ -61,6 +61,12 @@ config:
         label: Enabled
         widget: checkbox
         default: true
+      open_documents:
+        type: boolean
+        label: Every open document type
+        widget: checkbox
+        default: false
+        helper: "List the tools for every type of document open (Writer and Calc together), not only the one in front. Calls take _document to target one."
       tools:
         type: string
         label: Tools (one per line)

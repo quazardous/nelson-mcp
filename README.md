@@ -154,11 +154,12 @@ the narrowing happens on its own. In order of how much they cut:
 
 | Lever | What it does | Where |
 |---|---|---|
-| **Document type** | The tool list follows the active document — about 97 tools for Writer, 50 for Calc, out of 145. Automatic, and clients are notified when it changes | nothing to configure |
+| **Document type** | The tool list follows the active document — about 100 tools for Writer, 50 for Calc, out of 145. Automatic, and clients are notified when it changes | nothing to configure |
 | **Unconfigured features hide themselves** | Gallery and AI-image tools disappear entirely until you configure a gallery or an image provider. Launchers and tunnels expose no tools at all | nothing to configure |
 | **Custom endpoints** | Expose exactly the tools you choose on their own URL, e.g. 8 tools on `/mcp/minimal`. The surest way to keep a small model on the rails | Options > Nelson MCP > MCP |
 | **Presets** | Ready-made endpoint tool lists: `minimal`, `writer-edit`, `writer-read`, `calc`, `gallery`. Tables are optional in the Writer presets: uncomment the `table_*` line to add the family | Options > Nelson MCP > MCP |
 | **Tool families** | A wildcard line in an endpoint's list names a family: `table_*` adds every table tool, present and future | Options > Nelson MCP > MCP |
+| **Every open document type** | By default the tool list follows the document in front. An endpoint can list the tools of every open document type instead (Writer and Calc together), still narrowed by its tool lines; `_document` picks the document a call works on | Options > Nelson MCP > MCP |
 | **Feature switches** | Turn off the MCP server, the HTTP config API, or the debug API outright | Options, per module |
 | **Provider selection** | Pick which tunnel, launcher or AI provider is used | Options, per module |
 | **Startup scanning** | Stop the image and document folder indexes rescanning at startup | Options > gallery modules |

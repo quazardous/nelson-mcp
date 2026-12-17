@@ -247,12 +247,12 @@ class Harness:
 
     # -- talking to it ----------------------------------------------
 
-    def rpc(self, method, params=None):
+    def rpc(self, method, params=None, path="/mcp"):
         self._id += 1
         body = json.dumps({"jsonrpc": "2.0", "id": self._id,
                            "method": method, "params": params or {}})
         req = urllib.request.Request(
-            "http://localhost:%d/mcp" % self.port,
+            "http://localhost:%d%s" % (self.port, path),
             data=body.encode("utf-8"),
             headers={"Content-Type": "application/json",
                      "Accept": "application/json, text/event-stream"})
@@ -262,9 +262,10 @@ class Harness:
             raise Fail("%s -> %s" % (method, payload["error"]))
         return payload["result"]
 
-    def call(self, tool, **args):
+    def call(self, tool, _path="/mcp", **args):
         """Call a tool and return its parsed result."""
-        res = self.rpc("tools/call", {"name": tool, "arguments": args})
+        res = self.rpc("tools/call", {"name": tool, "arguments": args},
+                       path=_path)
         content = res.get("content") or []
         if not content:
             raise Fail("%s returned no content" % tool)
@@ -524,6 +525,49 @@ def check_doc_type_filtering(h):
     if "calc_sheet" not in calc:
         raise Fail("Calc session does not advertise calc_sheet")
     return "writer=%d calc=%d, correctly filtered" % (len(writer), len(calc))
+
+
+def check_open_documents_endpoint(h):
+    """A custom endpoint can list the tools of every open document type.
+
+    /mcp lists the tools of the document in front, so a client connected
+    while Calc is in front never sees Writer's. An endpoint set to every
+    open type lists both, its tool lines still narrow it, and _document
+    picks the document a call works on. Editing the endpoint list applies
+    without a restart.
+    """
+    h.reset()
+    path = "/mcp/smoke-both"
+    h.set_config("mcp.custom_endpoints", json.dumps([{
+        "name": "both", "path": path, "enabled": True,
+        "open_documents": True,
+        "tools": "doc_list_open\ntext_read\ncalc_*"}]))
+    writer = h.call("doc_create", doc_type="writer")
+    h.call("text_apply_range", target="full", content="Writer body")
+    h.call("doc_create", doc_type="calc")
+    problems = []
+    names = {t["name"] for t in h.rpc("tools/list", path=path)["tools"]}
+    if "text_read" not in names or "calc_sheet" not in names:
+        problems.append("both types not listed: %s" % sorted(names))
+    if "text_set" in names:
+        problems.append("the tool lines did not narrow it: text_set listed")
+    if "text_read" in h.tool_names():
+        problems.append("/mcp lists Writer tools while Calc is in front")
+    doc_id = (writer.get("_resolved") or {}).get("doc_id") \
+        or writer.get("doc_id")
+    read = h.call("text_read", _path=path, _document="id:%s" % doc_id)
+    if read.get("status") != "ok" or "Writer body" not in json.dumps(read):
+        problems.append("text_read with _document answered %s" % read)
+    h.set_config("mcp.custom_endpoints", "[]")
+    try:
+        h.rpc("tools/list", path=path)
+        problems.append("the endpoint outlived its removal")
+    except Exception:
+        pass
+    if problems:
+        raise Fail("; ".join(problems))
+    return ("Writer and Calc tools listed together, narrowed by the tool "
+            "lines; _document targets the Writer document; edits apply live")
 
 
 def check_alias_still_resolves(h):
@@ -2687,6 +2731,7 @@ CHECKS = [
     ("ranges follow text_find", check_ranges_follow_text_find),
     ("tables in the body", check_tables_in_the_body),
     ("replace-all once", check_replace_all_once),
+    ("open documents endpoint", check_open_documents_endpoint),
     ("ranges in table cells", check_ranges_in_table_cells),
     ("open is active (#34)", check_open_is_active),
     ("open twice (#40)", check_open_twice),

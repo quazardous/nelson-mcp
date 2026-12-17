@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- **A custom endpoint can list the tools of every open document type**
+  (option *Every open document type*), not only the one in front: a
+  client connected while Calc is in front then sees Writer's tools too,
+  and passes `_document` to target a document. The endpoint's tool lines
+  still narrow it. The idea comes from Tekno125's fork, which adds a
+  separate `/mcp/all` endpoint; here it is an option, so the list a
+  client sees stays as short as its tool lines make it.
+- **Edits to the custom endpoints apply at once**, without a restart.
 - **`text_apply_range(target='range')` takes `expect`**: the text the
   range should hold, such as the match `text_find` returned. If the
   document changed and the range holds something else, nothing is written
@@ -23,6 +31,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 
 Several of these were found and reported in Tekno125's fork of Nelson.
+
+- **Enabling or disabling the MCP server in Options** waited for a restart:
+  the Options dialog saves settings as a batch, which the MCP module did
+  not read.
 
 - **A `text_find` match in a table cell could not be used as a range**: its
   offsets counted from the start of the cell. They now count from the top

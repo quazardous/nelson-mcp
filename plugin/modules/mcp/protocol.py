@@ -140,8 +140,13 @@ def broadcast_notification(method, params=None):
 class MCPProtocolHandler:
     """MCP JSON-RPC protocol — route handlers for the HTTP server."""
 
-    def __init__(self, services, tool_filter=None):
+    def __init__(self, services, tool_filter=None, open_documents=False):
         self.services = services
+        # True: list the tools of every open document's type, not only the
+        # active one's, so a client sees Writer and Calc tools while both
+        # are open. Calls still target the active document unless
+        # _document names another.
+        self.open_documents = bool(open_documents)
         self.tool_registry = services.tools
         # set of tool names, or None for all. Names are normalised through
         # the alias map so a custom endpoint configured with a tool's
@@ -376,6 +381,20 @@ class MCPProtocolHandler:
 
     # ── MCP method handlers ──────────────────────────────────────────
 
+    def _tool_list_note(self):
+        if self.open_documents:
+            return ("THE TOOL LIST COVERS every type of document open in "
+                    "LibreOffice, not only the one in front. A tool works on "
+                    "the active document unless you pass _document (from "
+                    "doc_list_open) to name another; a tool for another "
+                    "type answers incompatible_doc_type.\n"
+                    "\n")
+        return ("THE TOOL LIST DEPENDS on the type of the active document, "
+                "so a tool you need may be absent simply because the wrong "
+                "document is in front. Switching documents changes the list "
+                "and you are notified when it does.\n"
+                "\n")
+
     def _mcp_initialize(self, params):
         client_version = params.get("protocolVersion", MCP_PROTOCOL_VERSION)
         return {
@@ -407,11 +426,7 @@ class MCPProtocolHandler:
                 "edits shift paragraph numbers. Prefer it to counting "
                 "paragraphs.\n"
                 "\n"
-                "THE TOOL LIST DEPENDS on the type of the active document, "
-                "so a tool you need may be absent simply because the wrong "
-                "document is in front. Switching documents changes the list "
-                "and you are notified when it does.\n"
-                "\n"
+                + self._tool_list_note() +
                 "BEFORE A LARGE OR DESTRUCTIVE EDIT, prefer doc_save_as to "
                 "work on a copy. Undo exists (doc_undo) but does not survive "
                 "closing the document."
@@ -423,7 +438,15 @@ class MCPProtocolHandler:
 
     def _mcp_tools_list(self, params):
         doc_type = self._detect_active_doc_type()
-        schemas = self.tool_registry.get_mcp_schemas(doc_type)
+        if self.open_documents:
+            watcher = self.services.get("active_document")
+            types = set(watcher.snapshot().get("open_doc_types") or ()) \
+                if watcher is not None else set()
+            if doc_type:
+                types.add(doc_type)
+            schemas = self.tool_registry.get_mcp_schemas_for_types(types)
+        else:
+            schemas = self.tool_registry.get_mcp_schemas(doc_type)
         if self.tool_filter:
             schemas = [s for s in schemas if self._allows(s["name"])]
         return {"tools": schemas}
