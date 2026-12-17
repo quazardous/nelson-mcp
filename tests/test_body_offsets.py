@@ -86,7 +86,7 @@ class _Text:
 def test_offsets_match_the_cursor_count(sep):
     text = _Text(["Alpha", "Beta", "Gamma"], sep)
     layout = body_offsets(text)
-    for el, is_table, start, end in layout:
+    for el, is_table, start, end, _run in layout:
         assert not is_table
         # The offset of a paragraph is what text_find measures: the length
         # of the cursor's string from the top of the body to its start.

@@ -59,16 +59,17 @@ def get_selection_range(model):
         if not rng or not hasattr(rng, "getStart") or not hasattr(rng, "getEnd"):
             return (0, 0)
 
+        # Measured as text_find measures, so a selection in a table cell
+        # gets offsets from the top of the body too.
         text = model.getText()
-        cursor = text.createTextCursor()
-        cursor.gotoStart(False)
-        cursor.gotoRange(rng.getStart(), True)
-        start_offset = len(cursor.getString())
-
-        cursor.gotoStart(False)
-        cursor.gotoRange(rng.getEnd(), True)
-        end_offset = len(cursor.getString())
-
+        layout = body_offsets(text)
+        owner = rng.getText()
+        start_offset = body_offset(text, owner.createTextCursorByRange(
+            rng.getStart()), layout)
+        end_offset = body_offset(text, owner.createTextCursorByRange(
+            rng.getEnd()), layout)
+        if start_offset is None or end_offset is None:
+            return (0, 0)
         return (start_offset, end_offset)
     except Exception:
         log.debug("get_selection_range: failed", exc_info=True)
@@ -79,7 +80,7 @@ def get_selection_range(model):
 _GO_RIGHT_CHUNK = 8192
 
 
-def get_text_cursor_at_range(model, start, end):
+def get_text_cursor_at_range(model, start, end, cells=True):
     """Create a text cursor that selects the character range ``[start, end)``.
 
     Offsets are the ones text_find and the selection report: the length of
@@ -89,6 +90,11 @@ def get_text_cursor_at_range(model, start, end):
     moving goRight(start) from the top drifted one character per object,
     which is the "range coordinate mismatch" of docs/known-issues.md.
     The positions are found by measuring instead; see position_at.
+
+    A range inside one table cell selects that text in the cell. A range
+    whose ends lie in different texts (from the body into a table, or
+    across cells) takes the whole table, as does any table range when
+    *cells* is false: a cursor cannot cross from one text to another.
 
     Returns ``None`` on error or invalid range.
     """
@@ -100,9 +106,13 @@ def get_text_cursor_at_range(model, start, end):
             start, end = end, start
         text = model.getText()
         layout = body_offsets(text)
-        first = position_at(text, layout, start)
-        last = position_at(text, layout, end, at_end=True)
-        cursor = text.createTextCursorByRange(first)
+        first = position_at(text, layout, start, cells=cells)
+        last = position_at(text, layout, end, at_end=True, cells=cells)
+        if cells and first.getText() != last.getText():
+            first = position_at(text, layout, start, cells=False)
+            last = position_at(text, layout, end, at_end=True, cells=False)
+        owner = first.getText()
+        cursor = owner.createTextCursorByRange(first)
         cursor.gotoRange(last, True)
         return cursor
     except Exception:
@@ -111,10 +121,13 @@ def get_text_cursor_at_range(model, start, end):
 
 
 def body_offsets(text):
-    """[(element, is_table, start, end)] for the body, in text_find offsets.
+    """[[element, is_table, start, end, run]] for *text*, in text_find offsets.
 
-    A paragraph spans its getString() and is followed by a break. A
-    table's span is measured: the offset of the paragraph after it.
+    *text* is the body or a table cell. A paragraph spans its getString()
+    and is followed by a break. A table's span is measured: the text from
+    its start to the paragraph after it. Tables with no paragraph between
+    them form one run and share that span; *run* holds what cell offsets
+    are worked out from (see table_cells), None for a paragraph.
 
     The break's length is measured too, never assumed: a cursor's
     getString() writes it as the platform's line end, one character
@@ -123,32 +136,148 @@ def body_offsets(text):
     layout = []
     enum = text.createEnumeration()
     offset = 0
-    after_table = False
     brk = None
-    prev = None
+    prev_end = None
+    run = []
     while enum.hasMoreElements():
         el = enum.nextElement()
-        if el.supportsService("com.sun.star.text.TextTable"):
-            layout.append([el, True, offset, None])
-            after_table = True
-            prev = None
+        if _is_table(el):
+            if not run and prev_end is not None:
+                if brk is None:
+                    brk = paragraph_break_length(text)
+                offset = prev_end + brk
+            entry = [el, True, offset, offset, None]
+            layout.append(entry)
+            run.append(entry)
             continue
-        if after_table:
-            offset = _measure(text, el.getStart())
+        if run:
             if brk is None:
                 brk = paragraph_break_length(text)
-            layout[-1][3] = max(layout[-1][2], offset - brk)
-            after_table = False
-        elif prev is not None:
+            offset = _close_run(text, run, el.getStart(), brk)
+            run = []
+        elif prev_end is not None:
             if brk is None:
                 brk = _span(text, prev.getEnd(), el.getStart())
             offset = prev_end + brk
         end = offset + len(el.getString())
-        layout.append([el, False, offset, end])
+        layout.append([el, False, offset, end, None])
         prev, prev_end = el, end
-    if after_table:
-        layout[-1][3] = layout[-1][2]
+    if run:
+        _close_run(text, run, None, 0)
     return layout
+
+
+def _close_run(text, run, next_start, brk):
+    """Measure a run of tables; return the offset of what follows it."""
+    cursor = text.createTextCursor()
+    cursor.gotoStart(False)
+    if next_start is None:
+        cursor.gotoEnd(True)
+    else:
+        cursor.gotoRange(next_start, True)
+    full = cursor.getString()
+    begin = run[0][2]
+    tables = full[begin:len(full) - brk]
+    shared = {"text": tables, "base": begin,
+              "tables": [entry[0] for entry in run], "cells": None}
+    for entry in run:
+        entry[3] = begin + len(tables)
+        entry[4] = shared
+    return len(full)
+
+
+def table_cells(run):
+    """[(start, end, cell)] for every cell of a run of tables, in offsets.
+
+    The run's text is what a body cursor reads across the tables: each
+    cell's text in getCellNames() order, each paragraph followed by a
+    break, plus an empty paragraph for each place a merged cell covers.
+    So every cell is looked for in turn, skipping only line ends. Should
+    the text not read that way, the list is empty and callers keep the
+    table whole, as they did before cells were addressable.
+    """
+    if run["cells"] is not None:
+        return run["cells"]
+    found = []
+    text, base, pos = run["text"], run["base"], 0
+    try:
+        for table in run["tables"]:
+            for name in table.getCellNames():
+                cell = table.getCellByName(name)
+                own = _measure_all(cell)
+                while not text.startswith(own, pos) \
+                        and pos < len(text) and text[pos] in "\r\n":
+                    pos += 1
+                if not text.startswith(own, pos):
+                    raise ValueError("cell %s not where expected" % name)
+                found.append((base + pos, base + pos + len(own), cell))
+                pos += len(own)
+        if text[pos:].strip("\r\n"):
+            raise ValueError("text left after the last cell")
+    except Exception:
+        log.debug("table_cells: cells not mapped", exc_info=True)
+        found = []
+    run["cells"] = found
+    return found
+
+
+def body_offset(text, point, layout=None):
+    """The text_find offset of *point* in *text*, or None.
+
+    A point in a table cell is measured in the cell and added to the
+    cell's start, nested tables included. A point elsewhere (a frame, a
+    header, a footnote) has no offset in the body: None.
+    """
+    owner = point.getText()
+    if owner == text:
+        return _measure(text, point.getStart())
+    try:
+        table = point.getPropertyValue("TextTable")
+        cell = point.getPropertyValue("Cell")
+    except Exception:
+        return None
+    if table is None or cell is None:
+        return None
+    found = _cell_start(text, layout if layout is not None
+                        else body_offsets(text),
+                        table.getName(), cell.getPropertyValue("CellName"))
+    if found is None:
+        return None
+    base, mapped = found
+    if not mapped:
+        return base
+    return base + _measure(owner, point.getStart())
+
+
+def _cell_start(text, layout, table_name, cell_name, depth=0):
+    """(offset, mapped) where the named cell starts in *text*, or None.
+
+    Nested tables are searched too. When the cells of its table cannot be
+    mapped (see table_cells), the offset is the table's own start and
+    *mapped* is false: callers then keep the table whole.
+    """
+    if depth > 8:
+        return None
+    for el, is_table, t_start, _e, run in layout:
+        if not is_table:
+            continue
+        cells = table_cells(run)
+        names = {t.getName() for t in run["tables"]}
+        if table_name in names:
+            if not cells:
+                return t_start, False
+            for start, _end, cell in cells:
+                if cell.getPropertyValue("CellName") == cell_name \
+                        and _table_name(cell) == table_name:
+                    return start, True
+            continue
+        for start, _end, cell in cells:
+            if _has_table(cell):
+                inner = _cell_start(cell, body_offsets(cell), table_name,
+                                    cell_name, depth + 1)
+                if inner is not None:
+                    return start + inner[0], inner[1]
+    return None
 
 
 def paragraph_break_length(text):
@@ -162,7 +291,7 @@ def paragraph_break_length(text):
     prev = None
     while enum.hasMoreElements():
         el = enum.nextElement()
-        if el.supportsService("com.sun.star.text.TextTable"):
+        if _is_table(el):
             prev = None
             continue
         if prev is not None:
@@ -178,19 +307,25 @@ def _span(text, a, b):
     return len(cursor.getString())
 
 
-def position_at(text, layout, offset, at_end=False):
+def position_at(text, layout, offset, at_end=False, cells=True):
     """A text range at *offset* (see body_offsets).
 
-    An offset inside a table snaps outside it, so the table is kept whole:
-    a start to the end of the paragraph before it, an end to the start of
+    An offset inside a table cell lands in that cell, nested tables
+    included. With *cells* false, or where the cells cannot be mapped, an
+    offset inside a table snaps outside it, so the table is kept whole: a
+    start to the end of the paragraph before it, an end to the start of
     the paragraph after it. With *at_end*, objects sitting right at the
     offset are taken in (the end of a range includes them).
     """
-    paras = [e for e in layout if not e[1]]
-    if not paras:
+    if not layout:
         return text.getStart()
-    for i, (el, is_table, s, e) in enumerate(layout):
-        if is_table and s <= offset <= (e or s):
+    for i, (el, is_table, s, e, run) in enumerate(layout):
+        if is_table and s <= offset <= e:
+            if cells:
+                for c_start, c_end, cell in table_cells(run):
+                    if c_start <= offset <= c_end:
+                        return position_at(cell, body_offsets(cell),
+                                           offset - c_start, at_end)
             if at_end:
                 nxt = next((x for x in layout[i + 1:] if not x[1]), None)
                 return nxt[0].getStart() if nxt else text.getEnd()
@@ -199,6 +334,35 @@ def position_at(text, layout, offset, at_end=False):
         if not is_table and s <= offset <= e:
             return _inside(text, el, offset - s, at_end)
     return text.getEnd()
+
+
+def _is_table(element):
+    try:
+        return element.supportsService("com.sun.star.text.TextTable")
+    except Exception:
+        return False
+
+
+def _has_table(cell):
+    enum = cell.createEnumeration()
+    while enum.hasMoreElements():
+        if _is_table(enum.nextElement()):
+            return True
+    return False
+
+
+def _table_name(cell):
+    try:
+        return cell.createTextCursor().getPropertyValue("TextTable").getName()
+    except Exception:
+        return None
+
+
+def _measure_all(text):
+    cursor = text.createTextCursor()
+    cursor.gotoStart(False)
+    cursor.gotoEnd(True)
+    return cursor.getString()
 
 
 def _inside(text, para, k, at_end):

@@ -43,7 +43,7 @@ it. A comparison made before the reopen does not see these changes.
 
 ## Range offsets (Writer)
 
-**Status**: Fixed for body text (Unreleased). Open for matches in tables.
+**Status**: Fixed (0.15.2 for body text; Unreleased for Windows and table cells).
 
 Offsets from `text_find` are the length of the body text before a point,
 as LibreOffice's `getString()` counts it: table cells and tracked deletions
@@ -58,12 +58,18 @@ after an equation drifted. They now find the position by measuring
 (`ops.position_at`); the break length is measured rather than assumed, as
 it once counted one on every platform and drifted a character per paragraph
 on Windows. `text_find(start=...)` places its start the same way: with
-`goRight()` it skipped the match at that very offset. A range that starts or
-ends inside a table takes the whole table.
+`goRight()` it skipped the match at that very offset.
 
-**Still open**: a `text_find` match inside a table cell reports an offset
-counted from the start of that cell, not of the body, so it cannot be used
-as a range. Use `table_write_cell` for cells.
+**Table cells.** Offsets inside a table count from the top of the body
+too, and a `text_find` match in a cell also names its `table` and `cell`.
+A body cursor reads a table cell by cell in `getCellNames()` order, each
+paragraph followed by a break, with an empty paragraph for each place a
+merged cell covers; `ops.table_cells` finds each cell in that text, nested
+tables included. A range inside one cell reads and writes in that cell. A
+range from the body into a table, or across cells, takes the whole table,
+as does `text_get_range` for any range in a table (the export keeps the
+table whole). Should a table not read as expected, its offsets fall back
+to keeping the table whole.
 
 ## AI Horde improvements
 

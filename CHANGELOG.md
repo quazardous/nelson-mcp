@@ -24,6 +24,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 Several of these were found and reported in Tekno125's fork of Nelson.
 
+- **A `text_find` match in a table cell could not be used as a range**: its
+  offsets counted from the start of the cell. They now count from the top
+  of the body, merged, split and nested cells included, and the match
+  names its `table` and `cell`; `text_get_range` and `text_apply_range`
+  land in the cell. The selection's offsets, inside a cell, too.
+
 - **Replace-all rewrote one match up to 200 times** (GitHub #51). After
   each replacement it searched again from the top: with change recording
   on it found the deleted text, which stays in the document, and a new
@@ -53,6 +59,11 @@ Several of these were found and reported in Tekno125's fork of Nelson.
   died on a raw UNO traceback; it now answers `not_a_paragraph`.
 - **`paragraph_index: -1` hit the last paragraph** instead of being
   refused.
+- **`summary_add` removed the existing summary before checking its
+  target**: a bad index or a table's slot lost it. The target is checked
+  first now.
+- **A replace whose only matches are deleted text** (change recording)
+  says so instead of "no matches found".
 - A missing paragraph target now says how to start an empty document
   (`paragraph_index=0`, or `text_apply_range(target='full')`).
 

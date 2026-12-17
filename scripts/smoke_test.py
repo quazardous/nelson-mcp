@@ -1683,11 +1683,97 @@ def check_replace_all_once(h):
             h.call("text_read", start_index=0, count=4)["paragraphs"]]
     if fresh.get("status") != "ok" or text[2] != "the dogs sat":
         problems.append("fresh range with expect: %s, %r" % (fresh, text))
+
+    # Text deleted under recording is left alone, and the answer says so.
+    h.call("change_accept_all")
+    h.call("change_set", enabled=True)
+    h.call("text_apply_range", target="search", search="Intro",
+           content="Preface")
+    again = h.call("text_apply_range", target="search", search="Intro",
+                   content="Foreword", all_matches=True)
+    h.call("change_set", enabled=False)
+    if "Replaced 0 " not in again.get("message", "") \
+            or "tracked deletions" not in again.get("message", ""):
+        problems.append("replace in deleted text answered %s" % again)
     if problems:
         raise Fail("; ".join(problems))
     return ("replace-all replaces each match once, with recording on and "
             "when the new text contains the old; expect= refuses a stale "
             "range")
+
+
+def check_ranges_in_table_cells(h):
+    """text_find offsets inside table cells work as ranges (#51 follow-up).
+
+    A match in a cell was measured from the start of the cell, so its
+    offsets pointed somewhere near the top of the body. The fixture has a
+    merged row, a split cell (its covered places read as empty
+    paragraphs) and a table nested in a cell.
+    """
+    h.reset()
+    h.call("doc_create", doc_type="writer")
+    built = h.uno_run(
+        "from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK\n"
+        "doc=desktop.getCurrentComponent();text=doc.getText()\n"
+        "cur=text.createTextCursor()\n"
+        "text.insertString(cur,'Before',False)\n"
+        "text.insertControlCharacter(cur,PARAGRAPH_BREAK,False)\n"
+        "t=doc.createInstance('com.sun.star.text.TextTable');t.initialize(2,3)\n"
+        "text.insertTextContent(cur,t,False)\n"
+        "text.insertString(text.getEnd(),'After alpha',False)\n"
+        "for n in t.getCellNames():\n"
+        "    t.getCellByName(n).setString('cell '+n.lower())\n"
+        "tc=t.createCursorByCellName('A2');tc.gotoCellByName('B2',True)\n"
+        "tc.mergeRange()\n"
+        "t.createCursorByCellName('C1').splitRange(1,True)\n"
+        "for n in t.getCellNames():\n"
+        "    if not t.getCellByName(n).getString():\n"
+        "        t.getCellByName(n).setString('split alpha')\n"
+        "a1=t.getCellByName('A1');ac=a1.createTextCursor();ac.gotoEnd(False)\n"
+        "a1.insertControlCharacter(ac,PARAGRAPH_BREAK,False)\n"
+        "nt=doc.createInstance('com.sun.star.text.TextTable');nt.initialize(1,2)\n"
+        "a1.insertTextContent(ac,nt,False)\n"
+        "nt.getCellByName('B1').setString('nested alpha')\n"
+        "print(json.dumps({'outer':t.getName(),'inner':nt.getName()}))")
+    if built is None:
+        raise Fail("UNO fixture failed: %s" % h.uno_last_error)
+    problems = []
+
+    found = h.call("text_find", search="alpha")
+    hits = found.get("ranges") or []
+    want = ["nested alpha", "split alpha", "After alpha"]
+    if len(hits) != 3:
+        raise Fail("text_find alpha found %s" % hits)
+    for hit, whole in zip(hits, want):
+        # Write "ALPHA" over each match, checking the text first.
+        r = h.call("text_apply_range", target="range", start=hit["start"],
+                   end=hit["end"], content="ALPHA", expect="alpha")
+        if r.get("status") != "ok":
+            problems.append("range write at %s (%s) answered %s"
+                            % (hit, whole, r))
+    if hits[0].get("table") != built["inner"] or \
+            hits[1].get("table") != built["outer"] or "table" in hits[2]:
+        problems.append("table and cell not reported: %s" % hits)
+
+    truth = h.uno_run(
+        "doc=desktop.getCurrentComponent()\n"
+        "k=doc.getText().createTextCursor();k.gotoStart(False);k.gotoEnd(True)\n"
+        "print(json.dumps(k.getString()))")
+    if truth is None:
+        raise Fail("UNO probe failed: %s" % h.uno_last_error)
+    for whole in want:
+        upper = whole.replace("alpha", "ALPHA")
+        if upper not in truth:
+            problems.append("%r was not rewritten: %r" % (whole, truth))
+    if "alpha" in truth:
+        problems.append("a write landed elsewhere: %r" % truth)
+    for word in ("cell a1", "cell b1", "cell c1", "cell a2", "Before"):
+        if word not in truth:
+            problems.append("%r was damaged: %r" % (word, truth))
+    if problems:
+        raise Fail("; ".join(problems))
+    return ("text_find offsets in a merged, split and nested table cell "
+            "write where they point, with table and cell reported")
 
 
 def check_tables_in_the_body(h):
@@ -2601,6 +2687,7 @@ CHECKS = [
     ("ranges follow text_find", check_ranges_follow_text_find),
     ("tables in the body", check_tables_in_the_body),
     ("replace-all once", check_replace_all_once),
+    ("ranges in table cells", check_ranges_in_table_cells),
     ("open is active (#34)", check_open_is_active),
     ("open twice (#40)", check_open_twice),
     ("open answers questions", check_open_answers_questions),

@@ -255,10 +255,18 @@ class ApplyDocumentContent(ToolBase):
                 if use_preserve and count > 0:
                     msg += " (formatting preserved)"
                 if count == 0:
-                    msg += (
-                        " No matches found. Try text_find first, then "
-                        "use target='range'."
-                    )
+                    # Matches inside tracked deletions are left alone; say
+                    # so rather than "no matches".
+                    deleted = sum(1 for r in format_support.find_text_ranges(
+                        ctx.doc, ctx.ctx, search, limit=50,
+                        case_sensitive=case_sensitive)
+                        if r.get("in_deletion"))
+                    if deleted:
+                        msg += (" %d match(es) are inside tracked deletions "
+                                "and were left unchanged." % deleted)
+                    else:
+                        msg += (" No matches found. Try text_find first, "
+                                "then use target='range'.")
                 if all_matches and count >= format_support.MAX_REPLACEMENTS:
                     msg += (
                         " Stopped at %d replacements; run it again for "

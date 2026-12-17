@@ -489,13 +489,18 @@ class TreeService:
             return {"status": "error",
                     "error": "Provide locator or para_index"}
 
-        doc_text = doc.getText()
-        self._remove_ai_annotation_at(doc, para_index)
-
+        # Check the target before removing the old summary: a bad index
+        # (negative, past the end, a table's slot) used to delete it first.
         target, _ = self._doc_svc.find_paragraph_element(doc, para_index)
         if target is None:
             return {"status": "error",
                     "error": "Paragraph %d not found" % para_index}
+        refused = self._doc_svc.not_a_paragraph(target, para_index)
+        if refused:
+            return refused
+
+        doc_text = doc.getText()
+        self._remove_ai_annotation_at(doc, para_index)
 
         annotation = doc.createInstance(
             "com.sun.star.text.textfield.Annotation")

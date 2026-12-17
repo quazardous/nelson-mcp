@@ -312,7 +312,7 @@ def _export_copy(model, ctx, fmt, start=None, end=None):
             if end is None or end <= start:
                 return ""
             text = copy.getText()
-            kept = get_text_cursor_at_range(copy, start, end)
+            kept = get_text_cursor_at_range(copy, start, end, cells=False)
             if kept is None:
                 return None
             tail = text.createTextCursorByRange(kept.getEnd())
@@ -521,14 +521,17 @@ def find_text_ranges(model, ctx, search, start=0, limit=None,
         sd.SearchRegularExpression = False
         sd.SearchCaseSensitive = case_sensitive
 
+        from plugin.modules.writer import ops
         text = model.getText()
+        layout = ops.body_offsets(text)
         if start > 0:
             # Place the start by measuring, as text_get_range does: goRight
             # steps over objects that count no character (equations) and
             # counts a Windows paragraph break as one step for two
             # characters, so it overshot and skipped the match at *start*.
-            from plugin.modules.writer.ops import body_offsets, position_at
-            point = position_at(text, body_offsets(text), start)
+            # Inside a table it snaps back before the table; matches before
+            # *start* are dropped below.
+            point = ops.position_at(text, layout, start, cells=False)
             cursor = text.createTextCursorByRange(point)
         else:
             cursor = text.createTextCursor()
@@ -542,23 +545,42 @@ def find_text_ranges(model, ctx, search, start=0, limit=None,
         matches = []
         found = model.findNext(cursor, sd)
         while found:
-            measure = found.getText().createTextCursor()
-            measure.gotoStart(False)
-            measure.gotoRange(found.getStart(), True)
-            m_start = len(measure.getString())
+            # Offsets count from the top of the body, in a table cell too,
+            # so a match goes straight to the range tools.
+            m_start = ops.body_offset(text, found, layout)
+            if m_start is None:             # frame, header: its own text
+                m_start = ops._measure(found.getText(), found.getStart())
             matched_text = found.getString()
-            m_end = m_start + len(matched_text)
-            match = {"start": m_start, "end": m_end, "text": matched_text}
-            if deleted and tracked_text.in_deletion(found, deleted):
-                match["in_deletion"] = True
-            matches.append(match)
-            if limit and len(matches) >= limit:
-                break
+            if m_start >= start:
+                match = {"start": m_start,
+                         "end": m_start + len(matched_text),
+                         "text": matched_text}
+                cell = _cell_of(found)
+                if cell:
+                    match.update(cell)
+                if deleted and tracked_text.in_deletion(found, deleted):
+                    match["in_deletion"] = True
+                matches.append(match)
+                if limit and len(matches) >= limit:
+                    break
             found = model.findNext(found, sd)
         return matches
     except Exception as exc:
         log.debug("find_text_ranges failed: %s", exc)
         return []
+
+
+def _cell_of(found):
+    """{"table", "cell"} for a range in a table cell, else None."""
+    try:
+        table = found.getPropertyValue("TextTable")
+        cell = found.getPropertyValue("Cell")
+    except Exception:
+        return None
+    if table is None or cell is None:
+        return None
+    return {"table": table.getName(),
+            "cell": cell.getPropertyValue("CellName")}
 
 
 # ---------------------------------------------------------------------------
