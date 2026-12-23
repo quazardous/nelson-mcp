@@ -121,6 +121,15 @@ def default_legend(chart_type, series):
     return chart_type == "pie" or series > 1
 
 
+def document_null_date(doc):
+    """(year, month, day) the document counts its date serials from."""
+    try:
+        d = doc.getPropertyValue("NullDate")
+        return (d.Year, d.Month, d.Day)
+    except Exception:
+        return (1899, 12, 30)
+
+
 class DateWriter:
     """Writes ISO date strings as real dates in one document (#2632).
 
@@ -138,11 +147,7 @@ class DateWriter:
 
     def _null_date(self):
         if self._null is None:
-            try:
-                d = self.doc.getPropertyValue("NullDate")
-                self._null = (d.Year, d.Month, d.Day)
-            except Exception:
-                self._null = (1899, 12, 30)
+            self._null = document_null_date(self.doc)
         return self._null
 
     def _locale(self):
