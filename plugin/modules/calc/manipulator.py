@@ -121,6 +121,15 @@ def default_legend(chart_type, series):
     return chart_type == "pie" or series > 1
 
 
+def document_null_date(doc):
+    """(year, month, day) the document counts its date serials from."""
+    try:
+        d = doc.getPropertyValue("NullDate")
+        return (d.Year, d.Month, d.Day)
+    except Exception:
+        return (1899, 12, 30)
+
+
 class DateWriter:
     """Writes ISO date strings as real dates in one document (#2632).
 
@@ -138,11 +147,7 @@ class DateWriter:
 
     def _null_date(self):
         if self._null is None:
-            try:
-                d = self.doc.getPropertyValue("NullDate")
-                self._null = (d.Year, d.Month, d.Day)
-            except Exception:
-                self._null = (1899, 12, 30)
+            self._null = document_null_date(self.doc)
         return self._null
 
     def _locale(self):
@@ -175,18 +180,24 @@ class DateWriter:
     def write(self, cell, text):
         """Write *text* as a date if it is an ISO date; return True if so."""
         from plugin.modules.calc.iso_dates import (
-            DATE_FORMAT, DATETIME_FORMAT, parse_iso, serial)
+            DATE_FORMAT, DATETIME_FORMAT, parse_iso)
         parsed = parse_iso(text)
         if parsed is None:
             return False
         value, has_time = parsed
+        self.write_date(cell, value,
+                        DATETIME_FORMAT if has_time else DATE_FORMAT)
+        return True
+
+    def write_date(self, cell, value, pattern):
+        """Write the datetime *value*, shown as *pattern* unless the cell
+        already has a format."""
+        from plugin.modules.calc.iso_dates import serial
         standard = self._is_standard(cell)
         cell.setValue(serial(value, self._null_date()))
         if standard:
-            cell.setPropertyValue("NumberFormat", self._format_key(
-                DATETIME_FORMAT if has_time else DATE_FORMAT))
+            cell.setPropertyValue("NumberFormat", self._format_key(pattern))
         self.count += 1
-        return True
 
 
 def write_text_or_date(cell, text, dates):
@@ -755,29 +766,31 @@ class CellManipulator:
             **({"warning": " ".join(notes)} if notes else {}),
         }
 
-    def import_csv_from_string(self, csv_data: str, target_cell: str = "A1"):
+    def import_csv_from_string(self, csv_data: str, target_cell: str = "A1",
+                               decimal_separator: str = None):
         """Import CSV data into the sheet starting at *target_cell*.
 
-        Automatically detects comma vs semicolon delimiter.
+        Detects the delimiter (comma or semicolon) and, per column, whether
+        numbers use a decimal comma or point. ISO and DD.MM.YYYY dates become
+        real dates.
 
         Args:
             csv_data: CSV content as a string.
             target_cell: Starting cell (e.g. "A1").
+            decimal_separator: "," or "."; detected when omitted.
 
         Returns:
             Summary string.
         """
+        from plugin.modules.calc.csv_values import (
+            decimal_separators, dotted_date, number, read_rows)
         try:
-            delimiter = ","
-            first_line = csv_data.split('\n')[0] if csv_data else ""
-            if ";" in first_line and "," not in first_line:
-                delimiter = ";"
-
             col_start, row_start = parse_address(target_cell)
-            reader = csv.reader(io.StringIO(csv_data), delimiter=delimiter)
-            rows = list(reader)
+            rows = read_rows(csv_data)
             if not rows:
                 return "No data to import."
+            decimals, notes = decimal_separators(rows, decimal_separator)
+            dates = DateWriter(self.bridge.doc)
 
             sheet = self.bridge.get_active_sheet()
             total_rows = len(rows)
@@ -788,10 +801,14 @@ class CellManipulator:
                     col = col_start + c_idx
                     row = row_start + r_idx
                     cell = sheet.getCellByPosition(col, row)
-                    try:
-                        num = float(cell_value)
+                    num = number(cell_value, decimals[c_idx])
+                    if num is not None:
                         cell.setValue(num)
-                    except ValueError:
+                        continue
+                    date = dotted_date(cell_value)
+                    if date is not None:
+                        dates.write_date(cell, date, "DD.MM.YYYY")
+                    elif not dates.write(cell, cell_value):
                         cell.setString(cell_value)
 
             range_imported = (
@@ -800,7 +817,11 @@ class CellManipulator:
                 f"{row_start + total_rows}"
             )
             logger.info("CSV imported to range %s.", range_imported)
-            return f"Imported {total_rows} rows, {total_cols} cols to {range_imported}."
+            if "," in decimals:
+                notes.insert(0, "Numbers were read with a decimal comma.")
+            return " ".join([
+                f"Imported {total_rows} rows, {total_cols} cols to "
+                f"{range_imported}."] + notes)
         except Exception as e:
             logger.error("CSV import error: %s", str(e))
             raise

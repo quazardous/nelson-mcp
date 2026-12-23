@@ -13,11 +13,17 @@ module is plain Python over lists, so it is tested without LibreOffice.
 
 import re
 
+from plugin.modules.calc.iso_dates import parse_iso, serial
+
 OPS = ("=", "!=", ">", ">=", "<", "<=", "contains", "in", "empty",
        "not_empty")
 AGGREGATES = ("sum", "avg", "min", "max", "count")
 MAX_LIMIT = 1000
 _LETTERS = re.compile(r"^[A-Za-z]{1,3}$")
+_ORDERING = (">", ">=", "<", "<=")
+# A date in any notation, or the start of an ISO one ("2026-12").
+_DATE_LIKE = re.compile(
+    r"^(\d{1,4}[./-]\d{1,2}[./-]\d{1,4}|\d{4}-\d{2})$")
 
 
 class QueryError(ValueError):
@@ -69,6 +75,50 @@ def _number(v):
     return None
 
 
+class _Date:
+    """An ISO date in a condition. Calc stores dates as serial numbers, so
+    comparing one as text matched every row or none."""
+
+    def __init__(self, when, null_date):
+        self.when = when
+        self.serial = serial(when, null_date)
+
+
+def _is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _condition_value(header, op, value, cells, null_date):
+    """*value* ready to compare with *cells*. Refuses one that can only give
+    a wrong answer, instead of returning no rows or all of them."""
+    if op in ("empty", "not_empty"):
+        return value
+    if op == "in":
+        if not isinstance(value, (list, tuple)):
+            raise QueryError("'in' needs a list of values.")
+        return [_condition_value(header, "=", v, cells, null_date)
+                for v in value]
+    if not isinstance(value, str) or _number(value) is not None:
+        return value
+    if op != "contains":
+        parsed = parse_iso(value)
+        if parsed:
+            return _Date(parsed[0], null_date)
+    if any(_is_number(c) for c in cells):
+        has_text = any(isinstance(c, str) and c and _number(c) is None
+                       for c in cells)
+        date_like = bool(_DATE_LIKE.match(value.strip()))
+        ordering = op in _ORDERING
+        if ((date_like or ordering) and not has_text) or (
+                date_like and ordering):
+            raise QueryError(
+                "Column %r holds numbers or dates, so %s %r cannot be "
+                "compared. Write a date as 'YYYY-MM-DD' and a number "
+                "without separators (1234.56); select a period with >= "
+                "and <." % (header, op, value))
+    return value
+
+
 def _matches(cell, op, value):
     if op == "empty":
         return _is_empty(cell)
@@ -77,14 +127,22 @@ def _matches(cell, op, value):
     if _is_empty(cell):
         return False
     if op == "in":
-        if not isinstance(value, (list, tuple)):
-            raise QueryError("'in' needs a list of values.")
         return any(_matches(cell, "=", v) for v in value)
     if op == "contains":
         return str(value).casefold() in str(cell).casefold()
-    a, b = _number(cell), _number(value)
-    if a is not None and b is not None:
-        left, right = a, b
+    if isinstance(value, _Date):
+        if _is_number(cell):
+            left, right = float(cell), value.serial
+        else:
+            parsed = parse_iso(cell)
+            if parsed is None:
+                return op == "!="
+            left, right = parsed[0], value.when
+    elif _number(cell) is not None and _number(value) is not None:
+        left, right = _number(cell), _number(value)
+    elif op in _ORDERING and (_number(cell) is None) != (
+            _number(value) is None):
+        return False                        # a number and a text: no order
     else:
         left, right = str(cell).casefold(), str(value).casefold()
     if op == "=":
@@ -108,9 +166,11 @@ def _sort_key(v):
 
 
 def run_query(headers, rows, where=None, select=None, order_by=None,
-              limit=50, group_by=None, aggregate=None):
+              limit=50, group_by=None, aggregate=None,
+              null_date=(1899, 12, 30)):
     """Apply the query; returns {columns, rows, matched, returned,
-    truncated}. *rows* are lists aligned with *headers*."""
+    truncated}. *rows* are lists aligned with *headers*; *null_date* is the
+    day the document counts its date serials from."""
     if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
         raise QueryError("limit must be a positive integer.")
     limit = min(limit, MAX_LIMIT)
@@ -123,8 +183,10 @@ def run_query(headers, rows, where=None, select=None, order_by=None,
         if op not in OPS:
             raise QueryError("Unknown op %r. Allowed: %s"
                              % (op, ", ".join(OPS)))
-        conditions.append((resolve_column(headers, cond["column"]), op,
-                           cond.get("value")))
+        idx = resolve_column(headers, cond["column"])
+        cells = [r[idx] for r in rows if idx < len(r)]
+        conditions.append((idx, op, _condition_value(
+            headers[idx], op, cond.get("value"), cells, null_date)))
     kept = [r for r in rows
             if all(_matches(r[i] if i < len(r) else None, op, v)
                    for i, op, v in conditions)]

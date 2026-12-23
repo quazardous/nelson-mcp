@@ -49,7 +49,8 @@ class QuerySheet(ToolBase):
                     "Conditions, all required: {column, op, value}. op: "
                     "=, !=, >, >=, <, <=, contains, in (value is a list), "
                     "empty, not_empty. Numbers stored as text compare as "
-                    "numbers."),
+                    "numbers. Write dates as 'YYYY-MM-DD'; for a month: "
+                    ">= '2026-12-01' and < '2027-01-01'."),
                 "items": {"type": "object"},
             },
             "select": {
@@ -89,6 +90,7 @@ class QuerySheet(ToolBase):
     def execute(self, ctx, **kwargs):
         from plugin.modules.calc import query_engine as qe
         from plugin.modules.calc.address_utils import index_to_column
+        from plugin.modules.calc.manipulator import document_null_date
 
         bridge = CalcBridge(ctx.doc)
         try:
@@ -113,7 +115,8 @@ class QuerySheet(ToolBase):
                 order_by=kwargs.get("order_by"),
                 limit=kwargs.get("limit", 50),
                 group_by=kwargs.get("group_by"),
-                aggregate=kwargs.get("aggregate"))
+                aggregate=kwargs.get("aggregate"),
+                null_date=document_null_date(ctx.doc))
         except (qe.QueryError, ValueError) as e:
             return {"status": "error", "code": "invalid_query",
                     "message": str(e), "retryable": False}

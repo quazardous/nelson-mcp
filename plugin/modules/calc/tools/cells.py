@@ -500,7 +500,8 @@ class ImportCsv(ToolBase):
     intent = "edit"
     description = (
         "Inserts CSV data into the sheet starting at a cell. "
-        "Handles large datasets efficiently."
+        "Handles large datasets efficiently. Reads German-style numbers "
+        "(1.234,56) and dates (01.12.2026) as numbers and dates."
     )
     parameters = {
         "type": "object",
@@ -512,6 +513,14 @@ class ImportCsv(ToolBase):
             "target_cell": {
                 "type": "string",
                 "description": "Starting cell (default 'A1').",
+            },
+            "decimal_separator": {
+                "type": "string",
+                "enum": [",", "."],
+                "description": (
+                    "Decimal separator of the numbers: ',' for 1.234,56, "
+                    "'.' for 1,234.56. Detected per column when omitted."
+                ),
             },
         },
         "required": ["csv_data"],
@@ -526,7 +535,9 @@ class ImportCsv(ToolBase):
         target_cell = kwargs.get("target_cell", "A1")
 
         try:
-            result = manipulator.import_csv_from_string(csv_data, target_cell=target_cell)
+            result = manipulator.import_csv_from_string(
+                csv_data, target_cell=target_cell,
+                decimal_separator=kwargs.get("decimal_separator"))
             return {"status": "ok", "message": result}
         except Exception as e:
             logger.exception("calc_import_csv failed")
