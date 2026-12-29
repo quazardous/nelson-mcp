@@ -61,8 +61,8 @@ reads dates and decimal commas correctly.
   which are only those that need no document. It now documents every tool.
 
 - **License notices** (GitHub #66). The two files vendored from
-  ikks/aihordeclient (`plugin/lib/aihordeclient/__init__.py`,
-  `plugin/lib/translation.py`) wrongly carried Nelson's MPL header above
+  ikks/aihordeclient (`nelson_mcp/lib/aihordeclient/__init__.py`,
+  `nelson_mcp/lib/translation.py`) wrongly carried Nelson's MPL header above
   their MIT attribution; they now carry the full MIT notice instead, with
   the repository's current address. Files where Keith Curtis wrote a
   substantial share of the lines (LocalWriter era) now name him in their
