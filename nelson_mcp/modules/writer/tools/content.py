@@ -319,9 +319,16 @@ class ApplyDocumentContent(ToolBase):
                                  "target='search'."),
                         "retryable": True,
                     }
+            from nelson_mcp.modules.writer.ops import get_text_cursor_at_range
+            probe = get_text_cursor_at_range(
+                ctx.doc, int(start_val), int(end_val))
+            if probe is not None:
+                refused = _refuse_if_fields(
+                    ctx.doc, probe, "Range [%s, %s)" % (start_val, end_val))
+                if refused:
+                    return refused
             try:
                 if use_preserve:
-                    from nelson_mcp.modules.writer.ops import get_text_cursor_at_range
                     rng = get_text_cursor_at_range(
                         ctx.doc, int(start_val), int(end_val)
                     )
@@ -486,14 +493,14 @@ class ReadParagraphs(ToolBase):
         para_ranges = doc_svc.get_paragraph_ranges(ctx.doc)
         end = min(start + count, len(para_ranges))
 
-        # Tracked changes keep deleted text in the paragraph (#48), and a
-        # equation is not in the paragraph's string at all (#49): walk the
-        # text portions to see both. Only when the document has either, as
-        # the walk costs UNO calls per portion.
+        # Tracked changes keep deleted text in the paragraph (#48), an
+        # equation is not in the paragraph's string at all (#49), and a
+        # template field reads as plain text (#62): walk the text portions
+        # to see them. Only when the document has any, as the walk costs
+        # UNO calls per portion.
         walker = None
         view = tracked_text.DEFAULT_VIEW
-        if tracked_text.document_has_changes(ctx.doc) \
-                or tracked_text.document_has_equations(ctx.doc):
+        if tracked_text.needs_walk(ctx.doc):
             walker = tracked_text.Walker()
             try:
                 view = ctx.services.config.proxy_for("writer").get(
@@ -512,6 +519,8 @@ class ReadParagraphs(ToolBase):
                 entry["_segments"] = walker.paragraph_segments(p)
                 if walker.equations:
                     entry["equations"] = walker.equations
+                if walker.fields:
+                    entry["fields"] = walker.fields
             else:
                 entry["text"] = p.getString()
             try:
@@ -642,7 +651,9 @@ class InsertAtParagraph(ToolBase):
             text.insertControlCharacter(cursor, PARAGRAPH_BREAK, False)
             text.insertString(cursor, text_to_insert, False)
         elif position == "replace":
-            refused = _refuse_if_equations(target_para, para_index)
+            refused = (_refuse_if_equations(target_para, para_index)
+                       or _refuse_if_fields(ctx.doc, target_para,
+                                            "Paragraph %d" % para_index))
             if refused:
                 return refused
             cursor.gotoRange(target_para.getEnd(), True)
@@ -720,7 +731,9 @@ class SetParagraphText(ToolBase):
         if refused:
             return refused
 
-        refused = _refuse_if_equations(target, para_index)
+        refused = (_refuse_if_equations(target, para_index)
+                   or _refuse_if_fields(ctx.doc, target,
+                                        "Paragraph %d" % para_index))
         if refused:
             return refused
         old_text = target.getString()
@@ -1248,6 +1261,15 @@ _NO_TARGET = {
              "whole document at once use text_apply_range(target='full')."),
     "retryable": False,
 }
+
+
+def _refuse_if_fields(doc, text_range, where):
+    """Refuse to overwrite template fields (GitHub #62): writing the text
+    over one replaces it with static text, and for a user variable leaves
+    its other references on the old value."""
+    from nelson_mcp.modules.writer import fields
+    names = fields.overlapping(doc, text_range)
+    return fields.refusal(names, where) if names else None
 
 
 def _refuse_if_equations(paragraph, para_index):

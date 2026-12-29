@@ -22,10 +22,15 @@ equation read as empty. The walk puts each one in the text as
 [equation: <StarMath source>] and lists it, with its object name, in the
 paragraph's equations.
 
+Template fields (GitHub #62), input fields and user variables, read as
+their value alone, with nothing to tell them from text: the walk shows
+each as [field <kind> <name>: <value>].
+
 render() is pure; paragraph_segments() walks UNO text portions.
 """
 
 from nelson_mcp.modules.writer import equations as eq
+from nelson_mcp.modules.writer import fields as fl
 
 VIEWS = ("accepted", "original", "marked")
 DEFAULT_VIEW = "accepted"
@@ -72,11 +77,13 @@ class Walker:
         self.open = {}          # redline id -> kind
         self.read = []          # every segment list returned, in order
         self.equations = []     # equations of the last paragraph walked
+        self.fields = []        # template fields of the last paragraph
 
     def paragraph_segments(self, para):
         segments = []
         self.read.append(segments)
         self.equations = []
+        self.fields = []
         portions = para.createEnumeration()
         while portions.hasMoreElements():
             portion = portions.nextElement()
@@ -87,6 +94,16 @@ class Walker:
                     segments.append(["[equation: %s]" % found["formula"],
                                      self._kind()])
                 continue
+            if ptype == "TextField":
+                field = _prop(portion, "TextField")
+                shown = fl.marker(field)
+                if shown is not None:
+                    kind = fl.kind_of(field)
+                    self.fields.append({
+                        "kind": kind, "name": fl.name_of(field, kind),
+                        "value": fl.value_of(field, kind)})
+                    segments.append([shown, self._kind()])
+                    continue
             if ptype != "Redline":
                 text = portion.getString()
                 if text:
@@ -118,17 +135,18 @@ class Reader:
     """Paragraph text as text_read shows it, for any tool that reads text.
 
     The outline, nav_tree, heading content and the other readers used
-    getString(), which runs tracked deletions into the text and leaves
-    equations out (GitHub #48, #49). One Reader per pass over a document:
+    getString(), which runs tracked deletions into the text, leaves
+    equations out and shows template fields as plain text (GitHub #48,
+    #49, #62). One Reader per pass over a document:
     read in document order, it follows changes across paragraphs. When the
-    document has neither changes nor equations it is getString() and
-    costs nothing more.
+    document has no changes, equations or template fields it is
+    getString() and costs nothing more.
     """
 
     def __init__(self, doc, config=None):
         self.walker = None
         self.view = DEFAULT_VIEW
-        if document_has_changes(doc) or document_has_equations(doc):
+        if needs_walk(doc):
             self.walker = Walker()
             try:
                 self.view = resolve_view(config.proxy_for("writer").get(
@@ -182,6 +200,13 @@ def in_deletion(found, deleted):
         except Exception:
             continue                # another text (table, frame): skip
     return False
+
+
+def needs_walk(doc):
+    """True when getString() would misread *doc*: tracked changes,
+    equations or template fields."""
+    return (document_has_changes(doc) or document_has_equations(doc)
+            or fl.has_template_fields(doc))
 
 
 def document_has_equations(doc):

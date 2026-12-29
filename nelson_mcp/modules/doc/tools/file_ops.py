@@ -1075,8 +1075,11 @@ class SetDocumentProperties(ToolBase):
     aliases = ["set_document_properties"]
     intent = "media"
     description = (
-        "Set document metadata properties "
-        "(title, subject, author, description, keywords)."
+        "Set document properties: metadata (title, subject, author, "
+        "description, keywords), custom properties, and in Writer the "
+        "values of template fields (input fields and user variables) by "
+        "name, without turning them into static text. doc_info lists "
+        "them. Only what is given changes."
     )
     parameters = {
         "type": "object",
@@ -1101,6 +1104,28 @@ class SetDocumentProperties(ToolBase):
                 "type": "array",
                 "items": {"type": "string"},
                 "description": "List of keywords.",
+            },
+            "custom": {
+                "type": "object",
+                "description": (
+                    "Custom properties (File > Properties > Custom), "
+                    "name -> value (text, number or boolean). A new name "
+                    "is added; null removes the property."),
+            },
+            "writer": {
+                "type": "object",
+                "description": "Writer-specific properties",
+                "properties": {
+                    "fields": {
+                        "type": "object",
+                        "description": (
+                            "Template field values, name -> value: an input "
+                            "field by its name (every input field of that "
+                            "name), or a user variable (all its references "
+                            "follow). Names come from doc_info's fields. "
+                            "Nothing is written if a name is unknown."),
+                    },
+                },
             },
         },
         "required": [],
@@ -1136,14 +1161,87 @@ class SetDocumentProperties(ToolBase):
             props.Keywords = tuple(kwargs["keywords"])
             updated.append("keywords")
 
+        result = {}
+        fields = kwargs.get("fields")
+        if fields:
+            if ctx.doc_type != "writer":
+                return {"status": "error", "code": "invalid_params",
+                        "message": "fields are Writer template fields; this "
+                                   "is a %s document." % ctx.doc_type,
+                        "retryable": False}
+            if not isinstance(fields, dict):
+                return {"status": "error", "code": "invalid_params",
+                        "message": "fields must be an object, name -> value.",
+                        "retryable": False}
+            from nelson_mcp.modules.writer import fields as fl
+            try:
+                done, unknown = fl.set_values(ctx.doc, fields)
+            except ValueError as exc:
+                return {"status": "error", "code": "invalid_params",
+                        "message": str(exc), "retryable": False}
+            if unknown:
+                return {"status": "error", "code": "field_not_found",
+                        "message": "No template field named %s; nothing "
+                                   "was written." % ", ".join(
+                                       repr(n) for n in unknown),
+                        "available": [e["name"] for e in
+                                      fl.listing(ctx.doc)],
+                        "retryable": False}
+            result["fields"] = done
+            updated.append("fields")
+
+        custom = kwargs.get("custom")
+        if custom:
+            if not isinstance(custom, dict):
+                return {"status": "error", "code": "invalid_params",
+                        "message": "custom must be an object, name -> value.",
+                        "retryable": False}
+            try:
+                result["custom"] = _set_custom_properties(props, custom)
+            except Exception as exc:
+                return {"status": "error", "message": str(exc)}
+            updated.append("custom")
+
         if not updated:
             return {
                 "status": "error",
                 "error": "No properties provided to update.",
             }
 
-        return {
+        return dict({
             "status": "ok",
             "message": "Properties updated.",
             "updated": updated,
-        }
+        }, **result)
+
+
+def _set_custom_properties(props, custom):
+    """Add, change or (value None) remove custom document properties.
+
+    Returns {name: "added" | "changed" | "removed"}.
+    """
+    container = props.getUserDefinedProperties()
+    existing = {p.Name for p in
+                container.getPropertySetInfo().getProperties()}
+    done = {}
+    for name, value in custom.items():
+        if value is None:
+            if name in existing:
+                container.removeProperty(name)
+                done[name] = "removed"
+            continue
+        if isinstance(value, bool):
+            pass
+        elif isinstance(value, (int, float)):
+            value = float(value)
+        else:
+            value = str(value)
+        if name in existing:
+            # A property keeps its type: replace it to change one.
+            container.removeProperty(name)
+            done[name] = "changed"
+        else:
+            done[name] = "added"
+        # 128 = REMOVABLE, so a later call can remove it again.
+        container.addProperty(name, 128, value)
+    return done

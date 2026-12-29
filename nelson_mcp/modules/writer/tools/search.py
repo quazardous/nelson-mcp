@@ -533,7 +533,18 @@ class ReplaceInDocument(ToolBase):
             replace_desc.SearchRegularExpression = bool(regex)
             replace_desc.SearchCaseSensitive = bool(case_sensitive)
 
-            if replace_all:
+            skipped = _matches_in_fields(doc, replace_desc)
+            if skipped and regex:
+                from nelson_mcp.modules.writer import fields
+                return fields.refusal(
+                    [name for _, names in skipped for name in names],
+                    "A match of %r" % search)
+            if skipped:
+                # Rewrite the other matches one by one: replaceAll would
+                # turn the input fields it reaches into static text (#62).
+                count = _replace_outside_fields(
+                    doc, replace_desc, replace, replace_all)
+            elif replace_all:
                 count = doc.replaceAll(replace_desc)
             else:
                 # Replace only the first match
@@ -549,11 +560,48 @@ class ReplaceInDocument(ToolBase):
                 doc_svc = ctx.services.document
                 doc_svc.invalidate_cache(doc)
 
-            return {
+            result = {
                 "status": "ok",
                 "replacements": count,
                 "search": search,
                 "replace": replace,
             }
+            if skipped:
+                names = sorted({n for _, ns in skipped for n in ns})
+                result["skipped_in_fields"] = len(skipped)
+                result["message"] = (
+                    "%d match(es) inside template field(s) %s were left "
+                    "unchanged; set a field with doc_set_properties("
+                    "fields={name: value})." % (len(skipped),
+                                                ", ".join(names)))
+            return result
         except Exception as e:
             return {"status": "error", "error": str(e)}
+
+
+def _matches_in_fields(doc, descriptor):
+    """[(match, field names)] for the matches inside template fields."""
+    from nelson_mcp.modules.writer import fields
+    if not fields.has_template_fields(doc):
+        return []
+    hits = []
+    found = doc.findAll(descriptor)
+    for i in range(found.getCount()):
+        match = found.getByIndex(i)
+        names = fields.overlapping(doc, match)
+        if names:
+            hits.append((match, names))
+    return hits
+
+
+def _replace_outside_fields(doc, descriptor, replace, replace_all):
+    """Replace the plain-text matches that touch no template field."""
+    from nelson_mcp.modules.writer import fields
+    found = doc.findAll(descriptor)
+    free = [found.getByIndex(i) for i in range(found.getCount())]
+    free = [m for m in free if not fields.overlapping(doc, m)]
+    if not replace_all:
+        free = free[:1]
+    for match in reversed(free):
+        match.setString(replace)
+    return len(free)

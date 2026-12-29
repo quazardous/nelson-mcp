@@ -624,6 +624,84 @@ def check_mutation_classification(h):
     return "5 reads clean, write still tracked"
 
 
+def check_template_fields(h):
+    """#62: template fields are seen, kept, and set by name.
+
+    An input field (ClientName) and a user variable (ContractDate, shown
+    twice) are made over UNO. Reads showed their values as plain text,
+    and writing that text replaced a field with static text. Checked in
+    the saved content.xml and meta.xml, as #62's acceptance asks.
+    """
+    path = h.doc("template_fields.odt")
+    h.reset()
+    h.call("doc_create", doc_type="writer")
+    made = h.uno_run(
+        "from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK\n"
+        "doc=desktop.getCurrentComponent()\n"
+        "t=doc.getText();c=t.createTextCursor();c.gotoEnd(False)\n"
+        "t.insertString(c,'Client: ',False)\n"
+        "f=doc.createInstance('com.sun.star.text.TextField.Input')\n"
+        "f.Hint='ClientName';f.Content='ACME s.r.o.'\n"
+        "t.insertTextContent(c,f,False)\n"
+        "m=doc.createInstance('com.sun.star.text.fieldmaster.User')\n"
+        "m.Name='ContractDate';m.Content='2027-01-01'\n"
+        "for label in ('Signed: ','Due: '):\n"
+        "    t.insertControlCharacter(c,PARAGRAPH_BREAK,False)\n"
+        "    t.insertString(c,label,False)\n"
+        "    u=doc.createInstance('com.sun.star.text.TextField.User')\n"
+        "    u.attachTextFieldMaster(m);t.insertTextContent(c,u,False)\n"
+        "doc.getTextFields().refresh()\n"
+        "print(json.dumps(t.getString()))")
+    if made is None or "ACME" not in made:
+        raise Fail("fixture not built: %s" % (made or h.uno_last_error))
+    problems = []
+
+    listed = {f["name"]: f for f in h.call("doc_info").get("fields") or []}
+    if (listed.get("ClientName", {}).get("kind") != "input"
+            or listed.get("ContractDate", {}).get("count") != 2):
+        problems.append("doc_info fields: %s" % listed)
+    read = h.call("text_read", start_index=0, count=3)["paragraphs"]
+    if "[field input ClientName: ACME s.r.o.]" not in read[0].get("text", ""):
+        problems.append("text_read shows %r" % read[0].get("text"))
+
+    hit = h.call("text_set", paragraph_index=0, text="Client: ACME s.r.o.")
+    if hit.get("code") != "has_fields":
+        problems.append("text_set over a field answered %s" % hit)
+    rep = h.call("text_replace", search="ACME", replace="Other")
+    if rep.get("replacements") != 0 or rep.get("skipped_in_fields") != 1:
+        problems.append("text_replace into the field answered %s" % rep)
+
+    wrong = h.call("doc_set_properties",
+                   writer={"fields": {"ClientName": "X", "Nope": "Y"}})
+    if wrong.get("code") != "field_not_found":
+        problems.append("an unknown field name answered %s" % wrong)
+    ok = h.call("doc_set_properties", custom={"Ref": "A-12"},
+                writer={"fields": {"ClientName": "New client",
+                                   "ContractDate": "2028-02-02"}})
+    if ok.get("fields") != {"ClientName": 1, "ContractDate": 2}:
+        problems.append("doc_set_properties answered %s" % ok)
+
+    h.call("doc_save", path=path)
+    with zipfile.ZipFile(path) as z:                     # ground truth
+        content = z.read("content.xml").decode("utf-8", "replace")
+        meta = z.read("meta.xml").decode("utf-8", "replace")
+    if not re.search(r'<text:text-input text:description="ClientName">'
+                     r'New client</text:text-input>', content):
+        problems.append("content.xml lost the input field or its value")
+    gets = re.findall(r'<text:user-field-get text:name="ContractDate">'
+                      r'([^<]*)<', content)
+    if gets != ["2028-02-02", "2028-02-02"]:
+        problems.append("user field references in content.xml: %s" % gets)
+    if "ACME" in content or "Other" in content:
+        problems.append("old or replaced text left in content.xml")
+    if not re.search(r'meta:name="Ref"[^>]*>A-12<', meta):
+        problems.append("custom property not in meta.xml")
+    if problems:
+        raise Fail("; ".join(problems))
+    return ("fields listed and marked, refused to text_set and text_replace, "
+            "set by name; content.xml keeps both fields with the new values")
+
+
 def check_round_trip(h):
     """Write, save, reopen, read back — checked against the file itself."""
     path = h.doc("round_trip.odt")
@@ -2733,6 +2811,7 @@ CHECKS = [
     ("deprecated aliases", check_alias_still_resolves),
     ("mutation classification", check_mutation_classification),
     ("document round-trip", check_round_trip),
+    ("template fields (#62)", check_template_fields),
     ("insert makes paragraphs (#46)", check_insert_makes_paragraphs),
     ("undo after edits (#47)", check_undo_after_edits),
     ("read with tracked changes (#48)", check_read_with_tracked_changes),

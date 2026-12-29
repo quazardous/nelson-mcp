@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Writer template fields** (GitHub #62): input fields and user
+  variables, the fields a template is filled through. No new tool:
+  - `doc_info` lists them (`fields`: kind, name, value, how many places
+    show it), and the document's custom properties (`custom`);
+  - `doc_set_properties` sets them by name, `writer: {fields: {name:
+    value}}`, without turning them into static text: a user variable is
+    set once and every reference follows; an unknown name writes nothing.
+    It also adds, changes or removes custom properties (`custom`);
+  - `text_read` shows each as `[field input ClientName: ACME s.r.o.]` and
+    lists the paragraph's `fields`, as it does equations;
+  - `text_set`, `text_insert(position='replace')` and
+    `text_apply_range(target='range')` refuse to overwrite one
+    (`has_fields`); `text_replace` and `text_apply_range(target='search')`
+    leave matches inside an input field alone and say so.
+
 ### Changed
 
 - **The Python package is now `nelson_mcp`, no longer `plugin`** (GitHub

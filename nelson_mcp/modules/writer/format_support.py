@@ -487,19 +487,26 @@ def search_ranges(model, search, all_matches=True, case_sensitive=True):
     old one, and with change recording on found the deleted text, which
     stays in the document: one match was replaced up to 200 times. Matches
     inside tracked deletions are left out, as the text no longer reads that
-    way. Callers rewrite from the last range back.
+    way, and so are matches inside template fields, set through
+    doc_set_properties. Callers rewrite from the last range back.
     """
     sd = model.createSearchDescriptor()
     sd.SearchString = search
     sd.SearchRegularExpression = False
     sd.SearchCaseSensitive = case_sensitive
     from nelson_mcp.modules.writer import tracked_text
+    from nelson_mcp.modules.writer import fields
     deleted = tracked_text.deletions(model)
+    has_fields = fields.has_template_fields(model)
 
     ranges = []
     found = model.findFirst(sd)
     while found is not None:
-        if not (deleted and tracked_text.in_deletion(found, deleted)):
+        # A search finds the text of an input field; rewriting it would
+        # turn the field into static text (GitHub #62).
+        if has_fields and fields.overlapping(model, found):
+            pass
+        elif not (deleted and tracked_text.in_deletion(found, deleted)):
             ranges.append(found)
             if not all_matches or len(ranges) >= MAX_REPLACEMENTS:
                 break

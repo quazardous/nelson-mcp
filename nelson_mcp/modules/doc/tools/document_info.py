@@ -19,7 +19,10 @@ class GetDocumentInfo(ToolBase):
     aliases = ["get_document_info"]
     description = (
         "Returns generic document metadata: title, file path, document type, "
-        "modification status, and document properties (author, subject, etc.)."
+        "modification status, document properties (author, subject, etc.), "
+        "custom properties, and in Writer the template fields (input fields "
+        "and user variables: kind, name, value, count) that "
+        "doc_set_properties sets by name."
     )
     parameters = {
         "type": "object",
@@ -86,6 +89,18 @@ class GetDocumentInfo(ToolBase):
             else:
                 info["title"] = "(untitled)"
 
+        custom = _custom_properties(doc)
+        if custom:
+            info["custom"] = custom
+        if ctx.doc_type == "writer":
+            try:
+                from nelson_mcp.modules.writer import fields as fl
+                found = fl.listing(doc)
+                if found:
+                    info["fields"] = found
+            except Exception:
+                log.debug("doc_info: fields not listed", exc_info=True)
+
         # Hint: other open documents
         try:
             all_docs = doc_svc.enumerate_open_documents(active_model=doc)
@@ -100,3 +115,18 @@ class GetDocumentInfo(ToolBase):
             pass
 
         return info
+
+
+def _custom_properties(doc):
+    """Custom document properties (File > Properties > Custom)."""
+    out = {}
+    try:
+        container = doc.getDocumentProperties().getUserDefinedProperties()
+        for prop in container.getPropertySetInfo().getProperties():
+            value = container.getPropertyValue(prop.Name)
+            if not isinstance(value, (str, int, float, bool)):
+                value = str(value)          # dates, durations
+            out[prop.Name] = value
+    except Exception:
+        pass
+    return out
