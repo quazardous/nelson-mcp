@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- **The tool reference page (`/api/tools`) listed 26 tools out of 137**
+  (reported in GitHub #62): it asked for the tools of no document type,
+  which are only those that need no document. It now documents every tool.
+
 - **License notices** (GitHub #66). The two files vendored from
   ikks/aihordeclient (`plugin/lib/aihordeclient/__init__.py`,
   `plugin/lib/translation.py`) wrongly carried Nelson's MPL header above

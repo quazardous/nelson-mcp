@@ -830,7 +830,10 @@ class MCPProtocolHandler:
     def handle_tool_reference(self, handler):
         """GET /api/tools — HTML tool reference page."""
         from plugin.framework.http_server import send_cors_headers
-        schemas = self.tool_registry.get_mcp_schemas()
+        # Every document type: without one, only the tools that need no
+        # document were listed, about 26 of them (GitHub #62).
+        schemas = self.tool_registry.get_mcp_schemas_for_types(
+            ("writer", "calc", "impress", "draw"))
 
         html = ['<!DOCTYPE html><html><head>',
                 '<meta charset="utf-8">',

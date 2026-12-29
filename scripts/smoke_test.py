@@ -466,7 +466,19 @@ def check_tools_listed(h):
     names = h.tool_names()
     if len(names) < 20:
         raise Fail("only %d tools advertised — discovery likely broke" % len(names))
-    return "%d tools with no document open" % len(names)
+    # The reference page documents every tool, not only those that need no
+    # document (GitHub #62: it listed 26).
+    with urllib.request.urlopen(
+            "http://localhost:%d/api/tools" % h.port, timeout=30) as r:
+        page = r.read().decode("utf-8")
+    m = re.search(r"(\d+) tools available", page)
+    listed = int(m.group(1)) if m else 0
+    for want in ("text_read", "calc_read_range", "table_list"):
+        if want not in page:
+            raise Fail("/api/tools does not document %s (%d tools)"
+                       % (want, listed))
+    return ("%d tools with no document open; /api/tools documents %d"
+            % (len(names), listed))
 
 
 def check_no_document_is_no_document(h):
