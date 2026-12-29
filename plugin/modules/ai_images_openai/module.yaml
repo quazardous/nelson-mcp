@@ -31,4 +31,5 @@ config:
         type: string
         label: Model
         widget: text
-        default: "dall-e-3"
+        default: "gpt-image-2.6-flare"
+        helper: "OpenAI: gpt-image-2.6-flare (fast) or gpt-image-2.6-sunburst (fine detail). Other endpoints: their own model name."

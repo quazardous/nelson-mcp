@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+
+- **A new OpenAI image instance could not generate** (GitHub #64): it
+  defaulted to `dall-e-3`, which OpenAI shut down on 12 May 2026. The
+  default is now `gpt-image-2.6-flare`. For GPT image models the request
+  no longer sends `response_format` (they always answer in base64) and the
+  size is fitted to their limits (edges multiples of 16, at most 3840,
+  aspect 1:3 to 3:1, 655,360 to 8,294,400 pixels). Instances already
+  configured keep the model they name; change it in Options if it is
+  `dall-e-3`.
+
 ## [0.15.3] — 2026-12-17
 
 Ranges and search work in table cells and on Windows, replace-all
