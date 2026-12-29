@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- **License notices** (GitHub #66). The two files vendored from
+  ikks/aihordeclient (`plugin/lib/aihordeclient/__init__.py`,
+  `plugin/lib/translation.py`) wrongly carried Nelson's MPL header above
+  their MIT attribution; they now carry the full MIT notice instead, with
+  the repository's current address. Files where Keith Curtis wrote a
+  substantial share of the lines (LocalWriter era) now name him in their
+  copyright header too.
+
 - **A new OpenAI image instance could not generate** (GitHub #64): it
   defaulted to `dall-e-3`, which OpenAI shut down on 12 May 2026. The
   default is now `gpt-image-2.6-flare`. For GPT image models the request

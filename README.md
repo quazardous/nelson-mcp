@@ -221,3 +221,8 @@ Nelson MCP is the result of merging and reworking two other projects:
 MPL 2.0 — see [`LICENSE`](LICENSE). The extension ships the same terms in
 [`extension/registration/license.txt`](extension/registration/license.txt), with the
 attribution for the code Nelson is derived from.
+
+Two vendored files keep their own MIT License, whose full notice they carry:
+[`plugin/lib/aihordeclient/__init__.py`](plugin/lib/aihordeclient/__init__.py) and
+[`plugin/lib/translation.py`](plugin/lib/translation.py), from
+[ikks/aihordeclient](https://github.com/ikks/aihordeclient) (blueturtleai, Igor Támara).
