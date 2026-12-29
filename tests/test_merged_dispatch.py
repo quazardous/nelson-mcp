@@ -5,9 +5,9 @@
 
 """Merged tools refuse another action's parameters; chart legends (#2641)."""
 
-from plugin.framework.tool_base import ToolBase
-from plugin.framework.tool_merge import dispatch
-from plugin.modules.calc.manipulator import chart_series_count, default_legend
+from nelson_mcp.framework.tool_base import ToolBase
+from nelson_mcp.framework.tool_merge import dispatch
+from nelson_mcp.modules.calc.manipulator import chart_series_count, default_legend
 
 
 class Create(ToolBase):

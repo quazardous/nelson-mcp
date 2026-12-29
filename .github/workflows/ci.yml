@@ -127,7 +127,7 @@ jobs:
 
       - name: server.json advertises the released version
         run: |
-          want=$(python3 -c "from plugin.version import EXTENSION_VERSION as v; print(v)")
+          want=$(python3 -c "from nelson_mcp.version import EXTENSION_VERSION as v; print(v)")
           got=$(python3 -c "import json; print(json.load(open('server.json'))['version'])")
           echo "plugin $want, server.json $got"
           test "$want" = "$got"

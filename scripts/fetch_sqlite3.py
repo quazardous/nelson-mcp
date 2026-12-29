@@ -9,7 +9,7 @@ Usage:
     python scripts/fetch_sqlite3.py [--python-version 3.12]
 
 Files are placed in build/sqlite3_win/pysqlite3/ ready for the build
-script to copy into plugin/lib/.
+script to copy into nelson_mcp/lib/.
 """
 
 import argparse

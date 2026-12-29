@@ -188,7 +188,7 @@ if [ -d "$PACKAGES_DIR" ]; then
         [ -d "$tmpdir" ] || continue
         oxt_dir="$tmpdir/$EXTENSION_OXT"
         if [ -d "$oxt_dir" ]; then
-            if [ ! -f "$oxt_dir/plugin/version.py" ] && [ ! -f "$oxt_dir/registration.py" ]; then
+            if [ ! -f "$oxt_dir/nelson_mcp/version.py" ] && [ ! -f "$oxt_dir/registration.py" ]; then
                 echo "    Ghost install found: $(basename "$tmpdir")"
                 echo "    Run --nuke to clean up, or reinstall with: install-plugin.sh --force"
                 fixed=$((fixed + 1))

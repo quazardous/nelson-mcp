@@ -6,7 +6,7 @@
 #!/usr/bin/env python3
 """Generate _manifest.py and XCS/XCU from module.yaml files.
 
-Reads each module.yaml under plugin/modules/, validates it, and produces:
+Reads each module.yaml under nelson_mcp/modules/, validates it, and produces:
   - build/generated/_manifest.py     — Python dict for runtime
   - build/generated/registry/*.xcs   — LO config schemas
   - build/generated/registry/*.xcu   — LO config defaults
@@ -142,7 +142,7 @@ def _json_to_python(text):
 
 def generate_manifest_py(modules, output_path):
     """Generate _manifest.py with module descriptors as Python dicts."""
-    from plugin.version import EXTENSION_VERSION
+    from nelson_mcp.version import EXTENSION_VERSION
 
     lines = [
         '"""Auto-generated module manifest. DO NOT EDIT."""',
@@ -177,7 +177,7 @@ def generate_manifest_py(modules, output_path):
 
 def generate_xcs_xcu(modules, output_dir):
     """Generate XCS/XCU files for modules with config."""
-    from plugin.framework.config_schema import generate_xcs, generate_xcu
+    from nelson_mcp.framework.config_schema import generate_xcs, generate_xcu
 
     os.makedirs(output_dir, exist_ok=True)
     count = 0
@@ -208,8 +208,8 @@ def generate_xcs_xcu(modules, output_dir):
 
 import xml.etree.ElementTree as ET
 
-# Layout constants — single source of truth in plugin/_layout.py
-from plugin._layout import (
+# Layout constants — single source of truth in nelson_mcp/_layout.py
+from nelson_mcp._layout import (
     PAGE_WIDTH as _PAGE_WIDTH, PAGE_HEIGHT as _PAGE_HEIGHT,
     SCROLLBAR_WIDTH as _SCROLLBAR_WIDTH, CONTENT_WIDTH as _CONTENT_WIDTH,
 )
@@ -1340,7 +1340,7 @@ def generate_addons_xcu(modules, framework_manifest, output_path):
                                      {_oor("name"): "UserDefinedImages"})
             small_prop = ET.SubElement(udi_node, "prop",
                                        {_oor("name"): "ImageSmallURL"})
-            icon_path = "%%origin%%/plugin/modules/%s/icons/%s_16.png" % (
+            icon_path = "%%origin%%/nelson_mcp/modules/%s/icons/%s_16.png" % (
                 mod_name, icon_prefix)
             ET.SubElement(small_prop, "value").text = icon_path
 
@@ -1651,16 +1651,16 @@ def generate_manifest_xml(modules, output_path):
     # Static entries (always present)
     entries = [
         ('application/vnd.sun.star.uno-typelibrary;type=RDB', 'XPromptFunction.rdb'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/main.py'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/prompt_function.py'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/options_handler.py'),
+        ('application/vnd.sun.star.uno-component;type=Python', 'nelson_mcp/main.py'),
+        ('application/vnd.sun.star.uno-component;type=Python', 'nelson_mcp/prompt_function.py'),
+        ('application/vnd.sun.star.uno-component;type=Python', 'nelson_mcp/options_handler.py'),
         ('application/vnd.sun.star.configuration-data', 'Addons.xcu'),
         ('application/vnd.sun.star.configuration-data', 'Accelerators.xcu'),
         ('application/vnd.sun.star.configuration-data', 'Jobs.xcu'),
         ('application/vnd.sun.star.configuration-data', 'ProtocolHandler.xcu'),
         ('application/vnd.sun.star.configuration-data', 'OptionsDialog.xcu'),
         ('application/vnd.sun.star.configuration-data', 'registry/org/openoffice/Office/UI/Sidebar.xcu'),
-        ('application/vnd.sun.star.uno-component;type=Python', 'plugin/modules/panel/panel_factory.py'),
+        ('application/vnd.sun.star.uno-component;type=Python', 'nelson_mcp/modules/panel/panel_factory.py'),
         ('application/vnd.sun.star.configuration-data', 'registry/org/openoffice/Office/UI/Factories.xcu'),
     ]
 
@@ -1702,8 +1702,8 @@ def generate_manifest_xml(modules, output_path):
 
 
 def patch_description_xml(extension_dir):
-    """Generate description.xml from .tpl with version from plugin/version.py."""
-    from plugin.version import EXTENSION_VERSION
+    """Generate description.xml from .tpl with version from nelson_mcp/version.py."""
+    from nelson_mcp.version import EXTENSION_VERSION
 
     tpl_path = os.path.join(extension_dir, "description.xml.tpl")
     desc_path = os.path.join(extension_dir, "description.xml")
@@ -1742,7 +1742,7 @@ def _synthesize_script_buttons(modules):
                 "widget": "button",
                 "label": script_def.get("label", script_name),
                 "helper": script_def.get("description", ""),
-                "action": "plugin.framework.deps:run__%s__%s" % (
+                "action": "nelson_mcp.framework.deps:run__%s__%s" % (
                     mod_safe, safe_name),
             }
 
@@ -1755,20 +1755,20 @@ def main():
         help="Only process these modules (default: all)")
     args = parser.parse_args()
 
-    modules_dir = os.path.join(PROJECT_ROOT, "plugin", "modules")
+    modules_dir = os.path.join(PROJECT_ROOT, "nelson_mcp", "modules")
     if not os.path.isdir(modules_dir):
-        print("ERROR: plugin/modules/ not found at %s" % modules_dir,
+        print("ERROR: nelson_mcp/modules/ not found at %s" % modules_dir,
               file=sys.stderr)
         return 1
 
     # Load framework-level plugin.yaml (if present)
-    plugin_yaml_path = os.path.join(PROJECT_ROOT, "plugin", "plugin.yaml")
+    plugin_yaml_path = os.path.join(PROJECT_ROOT, "nelson_mcp", "plugin.yaml")
     framework_manifest = None
     if os.path.isfile(plugin_yaml_path):
         with open(plugin_yaml_path) as f:
             framework_manifest = yaml.safe_load(f)
         framework_manifest.setdefault("name", "main")
-        print("  Loaded framework config: plugin/plugin.yaml")
+        print("  Loaded framework config: nelson_mcp/plugin.yaml")
 
     print("Scanning modules in %s..." % modules_dir)
     manifests = find_modules(modules_dir, args.modules)
@@ -1796,7 +1796,7 @@ def main():
         sorted_modules, framework_manifest, addons_xcu_path)
 
     # 2. _manifest.py
-    manifest_path = os.path.join(PROJECT_ROOT, "plugin", "_manifest.py")
+    manifest_path = os.path.join(PROJECT_ROOT, "nelson_mcp", "_manifest.py")
     generate_manifest_py(sorted_modules, manifest_path)
 
     # 3. XCS/XCU

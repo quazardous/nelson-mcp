@@ -5,8 +5,8 @@
 
 """nav_outline paths and nav_heading_content lookup (#2626)."""
 
-from plugin.modules.core.services.document import DocumentService
-from plugin.modules.writer.tools import outline
+from nelson_mcp.modules.core.services.document import DocumentService
+from nelson_mcp.modules.writer.tools import outline
 
 
 class Para:

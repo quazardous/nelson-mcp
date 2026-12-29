@@ -7,8 +7,8 @@
 
 import pytest
 
-from plugin.modules.writer import equations as eq
-from plugin.modules.writer import tracked_text as tt
+from nelson_mcp.modules.writer import equations as eq
+from nelson_mcp.modules.writer import tracked_text as tt
 
 
 class _Portion:

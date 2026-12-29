@@ -5,7 +5,7 @@
 
 """The index stems each distinct word once (#2626)."""
 
-from plugin.modules.writer_index.services.index import _MemoStemmer
+from nelson_mcp.modules.writer_index.services.index import _MemoStemmer
 
 
 class Counting:

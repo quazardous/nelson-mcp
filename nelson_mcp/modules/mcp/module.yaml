@@ -1,0 +1,75 @@
+name: mcp
+title: MCP protocol endpoint
+requires: [document, config, events, http_routes]
+
+config:
+  enabled:
+    type: boolean
+    default: true
+    widget: checkbox
+    label: Enable MCP Protocol
+    public: true
+  preset:
+    type: string
+    default: "minimal"
+    widget: select
+    label: Preset
+    helper: "Select a preset then click 'Create Endpoint' to add a pre-filled instance."
+    options:
+      - value: minimal
+        label: "Minimal (8 core tools)"
+      - value: writer-edit
+        label: "Writer Edit (23 tools, tables optional)"
+      - value: writer-read
+        label: "Writer Read-only (14 tools, tables optional)"
+      - value: calc
+        label: "Calc (20 tools)"
+      - value: gallery
+        label: "Image Gallery (10 tools)"
+  create_preset:
+    widget: button
+    label: Create Endpoint
+    helper: "Creates a custom endpoint from the selected preset. Reopen Options to see it."
+    action: "nelson_mcp.modules.mcp:on_create_preset"
+  tool_reference:
+    widget: button
+    label: Tool Reference
+    helper: "Opens a web page listing all available tools with descriptions and parameters."
+    action: "nelson_mcp.modules.mcp:on_tool_reference"
+  custom_endpoints:
+    type: string
+    default: "[]"
+    widget: list_detail
+    inline: true
+    label: Custom MCP Endpoints
+    helper: "Create filtered MCP endpoints that expose only selected tools. Useful for smaller LLMs."
+    name_field: name
+    item_fields:
+      name:
+        type: string
+        label: Name
+        widget: text
+        default: ""
+      path:
+        type: string
+        label: URL Path
+        widget: text
+        default: "/mcp/custom"
+        helper: "Endpoint path (e.g. /mcp/writer). Must start with /mcp/"
+      enabled:
+        type: boolean
+        label: Enabled
+        widget: checkbox
+        default: true
+      open_documents:
+        type: boolean
+        label: Every open document type
+        widget: checkbox
+        default: false
+        helper: "List the tools for every type of document open (Writer and Calc together), not only the one in front. Calls take _document to target one."
+      tools:
+        type: string
+        label: Tools (one per line)
+        widget: textarea
+        default: ""
+        helper: "Tool names, one per line. A wildcard names a family: table_* adds every table tool. Lines starting with # are ignored. Use a preset to pre-fill."

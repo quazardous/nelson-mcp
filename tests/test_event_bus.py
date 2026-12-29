@@ -3,12 +3,12 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for plugin.framework.event_bus."""
+"""Tests for nelson_mcp.framework.event_bus."""
 
 import gc
 import pytest
 
-from plugin.framework.event_bus import EventBus
+from nelson_mcp.framework.event_bus import EventBus
 
 
 class TestSubscribeEmit:

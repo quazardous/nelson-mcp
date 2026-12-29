@@ -3,12 +3,12 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for plugin.framework.service_registry."""
+"""Tests for nelson_mcp.framework.service_registry."""
 
 import pytest
 
-from plugin.framework.service_registry import ServiceRegistry
-from plugin.framework.service_base import ServiceBase
+from nelson_mcp.framework.service_registry import ServiceRegistry
+from nelson_mcp.framework.service_base import ServiceBase
 
 
 class DummyService(ServiceBase):

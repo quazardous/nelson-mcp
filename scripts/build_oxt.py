@@ -4,7 +4,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #!/usr/bin/env python3
-"""Build an .oxt LibreOffice extension from the plugin/ directory.
+"""Build an .oxt LibreOffice extension from the nelson_mcp/ directory.
 
 Two-step process:
   1. Assemble all files into build/bundle/ with final archive paths
@@ -39,24 +39,24 @@ ALWAYS_INCLUDE_EXTENSION = [
     "extension/assets/",
 ]
 
-# Files/dirs always included from plugin/
+# Files/dirs always included from nelson_mcp/
 ALWAYS_INCLUDE_PLUGIN = [
-    "plugin/__init__.py",
-    "plugin/main.py",
-    "plugin/options_handler.py",
-    "plugin/version.py",
-    "plugin/prompt_function.py",
-    "plugin/_manifest.py",
-    "plugin/_layout.py",
-    "plugin/plugin.yaml",
-    "plugin/framework/",
-    "plugin/lib/",
+    "nelson_mcp/__init__.py",
+    "nelson_mcp/main.py",
+    "nelson_mcp/options_handler.py",
+    "nelson_mcp/version.py",
+    "nelson_mcp/prompt_function.py",
+    "nelson_mcp/_manifest.py",
+    "nelson_mcp/_layout.py",
+    "nelson_mcp/plugin.yaml",
+    "nelson_mcp/framework/",
+    "nelson_mcp/lib/",
 ]
 
 # Auto-discover all top-level module directories
 def _discover_modules(base_dir):
     """Return sorted list of top-level module directory names."""
-    modules_dir = os.path.join(base_dir, "plugin", "modules")
+    modules_dir = os.path.join(base_dir, "nelson_mcp", "modules")
     if not os.path.isdir(modules_dir):
         return []
     return sorted(
@@ -142,7 +142,7 @@ def assemble_bundle(base_dir, modules):
     include.extend(ALWAYS_INCLUDE_PLUGIN)
 
     for mod in modules:
-        mod_dir = "plugin/modules/%s/" % mod
+        mod_dir = "nelson_mcp/modules/%s/" % mod
         mod_path = os.path.join(base_dir, mod_dir)
         if os.path.isdir(mod_path):
             include.append(mod_dir)
@@ -162,28 +162,28 @@ def assemble_bundle(base_dir, modules):
         shutil.copy2(src, dst)
         count += 1
 
-    # Copy pysqlite3 (Windows) into plugin/lib/ inside the bundle
+    # Copy pysqlite3 (Windows) into nelson_mcp/lib/ inside the bundle
     pysqlite3_dir = os.path.join(base_dir, "build", "sqlite3_win", "pysqlite3")
     if os.path.isdir(pysqlite3_dir):
-        dst_dir = os.path.join(bundle_path, "plugin", "lib", "pysqlite3")
+        dst_dir = os.path.join(bundle_path, "nelson_mcp", "lib", "pysqlite3")
         if os.path.exists(dst_dir):
             shutil.rmtree(dst_dir)
         shutil.copytree(pysqlite3_dir, dst_dir)
         pysqlite3_count = sum(1 for _, _, fs in os.walk(dst_dir) for _ in fs)
         count += pysqlite3_count
-        print("Bundled pysqlite3 (%d files) into plugin/lib/" % pysqlite3_count)
+        print("Bundled pysqlite3 (%d files) into nelson_mcp/lib/" % pysqlite3_count)
 
-    # Copy bundled sqlite3.dll into plugin/lib/sqlite3/ inside the bundle
-    sqlite3_src = os.path.join(base_dir, "plugin", "lib", "sqlite3", "sqlite3.dll")
+    # Copy bundled sqlite3.dll into nelson_mcp/lib/sqlite3/ inside the bundle
+    sqlite3_src = os.path.join(base_dir, "nelson_mcp", "lib", "sqlite3", "sqlite3.dll")
     if os.path.isfile(sqlite3_src):
-        dst_dir = os.path.join(bundle_path, "plugin", "lib", "sqlite3")
+        dst_dir = os.path.join(bundle_path, "nelson_mcp", "lib", "sqlite3")
         os.makedirs(dst_dir, exist_ok=True)
         shutil.copy2(sqlite3_src, os.path.join(dst_dir, "sqlite3.dll"))
         count += 1
-        print("Bundled sqlite3.dll (%.1f MB) into plugin/lib/sqlite3/"
+        print("Bundled sqlite3.dll (%.1f MB) into nelson_mcp/lib/sqlite3/"
               % (os.path.getsize(sqlite3_src) / 1024 / 1024))
 
-    # Copy vendored pip packages into plugin/lib/ inside the bundle
+    # Copy vendored pip packages into nelson_mcp/lib/ inside the bundle
     vendor_dir = os.path.join(base_dir, "vendor")
     if os.path.isdir(vendor_dir):
         vendor_count = 0
@@ -191,7 +191,7 @@ def assemble_bundle(base_dir, modules):
             if entry.endswith(".dist-info") or entry.startswith(("_", ".")):
                 continue
             src_path = os.path.join(vendor_dir, entry)
-            dst_path = os.path.join(bundle_path, "plugin", "lib", entry)
+            dst_path = os.path.join(bundle_path, "nelson_mcp", "lib", entry)
             if os.path.isdir(src_path):
                 if os.path.exists(dst_path):
                     shutil.rmtree(dst_path)
@@ -201,7 +201,7 @@ def assemble_bundle(base_dir, modules):
                 shutil.copy2(src_path, dst_path)
             vendor_count += 1
         if vendor_count:
-            print("Vendored %d packages into plugin/lib/" % vendor_count)
+            print("Vendored %d packages into nelson_mcp/lib/" % vendor_count)
 
     # XHP help: disabled — LO extensions don't support .xhp help natively
     # Help is served via /api/tools HTML endpoint instead.
@@ -218,7 +218,7 @@ def assemble_bundle(base_dir, modules):
             h.update(str(os.path.getsize(fp)).encode())
     build_ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     build_hash = h.hexdigest()[:8]
-    build_id_path = os.path.join(bundle_path, "plugin", "_build_id.py")
+    build_id_path = os.path.join(bundle_path, "nelson_mcp", "_build_id.py")
     with open(build_id_path, "w") as f:
         f.write('BUILD_ID = "%s-%s"\n' % (build_ts, build_hash))
     count += 1
@@ -259,7 +259,7 @@ def zip_bundle(base_dir, output):
 def _is_up_to_date(project_root, output_path):
     """Check if output is newer than all source files."""
     oxt_mtime = os.path.getmtime(output_path)
-    source_dirs = ["plugin", "extension", "build/generated", "vendor"]
+    source_dirs = ["nelson_mcp", "extension", "build/generated", "vendor"]
     for d in source_dirs:
         full = os.path.join(project_root, d)
         if not os.path.isdir(full):

@@ -7,7 +7,7 @@
 
 import pytest
 
-from plugin.modules.writer import style_props as sp
+from nelson_mcp.modules.writer import style_props as sp
 
 
 def as_dict(changes):

@@ -5,8 +5,8 @@
 
 """Capped reads: text_get_range and calc_read_range (#2628, GH #39)."""
 
-from plugin.modules.calc.read_limit import plan_reads
-from plugin.modules.writer import content_limit as cl
+from nelson_mcp.modules.calc.read_limit import plan_reads
+from nelson_mcp.modules.writer import content_limit as cl
 
 
 def test_limit_prefers_the_call_then_the_setting_and_is_capped():

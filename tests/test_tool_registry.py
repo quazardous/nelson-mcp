@@ -3,14 +3,14 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for plugin.framework.tool_registry."""
+"""Tests for nelson_mcp.framework.tool_registry."""
 
 import pytest
 
-from plugin.framework.tool_base import ToolBase
-from plugin.framework.tool_context import ToolContext
-from plugin.framework.tool_registry import ToolRegistry
-from plugin.framework.service_registry import ServiceRegistry
+from nelson_mcp.framework.tool_base import ToolBase
+from nelson_mcp.framework.tool_context import ToolContext
+from nelson_mcp.framework.tool_registry import ToolRegistry
+from nelson_mcp.framework.service_registry import ServiceRegistry
 
 
 class FakeTool(ToolBase):
@@ -339,7 +339,7 @@ def test_undo_context_only_for_tools_that_want_one(tool, expected):
 def test_undo_and_redo_run_outside_an_undo_context():
     # GitHub #47: inside its own context LibreOffice refuses to undo, so
     # doc_undo answered undone: 0 after every Nelson edit.
-    from plugin.modules.doc.tools.undo import Redo, Undo
+    from nelson_mcp.modules.doc.tools.undo import Redo, Undo
     assert Undo.opens_undo_context is False
     assert Redo.opens_undo_context is False
 
@@ -361,7 +361,7 @@ class RuntimeException(Exception):
     (KeyError("x"), False),
 ])
 def test_only_transient_failures_are_retryable(exc, retryable):
-    from plugin.framework.tool_registry import _is_retryable
+    from nelson_mcp.framework.tool_registry import _is_retryable
     assert _is_retryable(exc) is retryable
 
 

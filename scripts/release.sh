@@ -22,7 +22,7 @@
 #   scripts/release.sh --yes        # skip the final confirmation prompt
 #   scripts/release.sh --skip-smoke # skip the live LibreOffice check
 #
-# The version is read from plugin/version.py — bump it and update CHANGELOG.md
+# The version is read from nelson_mcp/version.py — bump it and update CHANGELOG.md
 # BEFORE running this.
 
 set -euo pipefail
@@ -54,8 +54,8 @@ PYTHON="${PYTHON:-python3}"
 LO_PYTHON_VERSION="${LO_PYTHON_VERSION:-3.12}"
 
 # ── Read version ─────────────────────────────────────────────────────────────
-VERSION="$("$PYTHON" -c 'from plugin.version import EXTENSION_VERSION; print(EXTENSION_VERSION)')"
-BUILD_TAG="$("$PYTHON" -c 'from plugin.version import BUILD_TAG; print(BUILD_TAG)')"
+VERSION="$("$PYTHON" -c 'from nelson_mcp.version import EXTENSION_VERSION; print(EXTENSION_VERSION)')"
+BUILD_TAG="$("$PYTHON" -c 'from nelson_mcp.version import BUILD_TAG; print(BUILD_TAG)')"
 TAG="v${VERSION}"
 ASSET="build/nelson-${VERSION}.oxt"
 
@@ -64,7 +64,7 @@ step "Releasing Nelson MCP ${TAG}"
 
 # ── Gate 1: clean semver (no BUILD_TAG) ──────────────────────────────────────
 step "Pre-flight discipline gates"
-[ -z "$BUILD_TAG" ] || die "BUILD_TAG is '$BUILD_TAG' — reset it to '' in plugin/version.py for a clean release."
+[ -z "$BUILD_TAG" ] || die "BUILD_TAG is '$BUILD_TAG' — reset it to '' in nelson_mcp/version.py for a clean release."
 ok "BUILD_TAG empty (clean semver ${VERSION})"
 
 # ── Gate 2: tooling ──────────────────────────────────────────────────────────
@@ -153,8 +153,8 @@ if command -v unzip >/dev/null; then
 else
     LISTING="$("$PYTHON" -c 'import sys,zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$ASSET")"
 fi
-echo "$LISTING" | grep -q 'plugin/lib/pysqlite3/' \
-    || die "Asset is missing plugin/lib/pysqlite3/ — a Linux build without the sqlite payload would break on Windows. Aborting."
+echo "$LISTING" | grep -q 'nelson_mcp/lib/pysqlite3/' \
+    || die "Asset is missing nelson_mcp/lib/pysqlite3/ — a Linux build without the sqlite payload would break on Windows. Aborting."
 ok "pysqlite3 payload present in the .oxt"
 
 # ── Live check: the asset actually works in a real LibreOffice ───────────────

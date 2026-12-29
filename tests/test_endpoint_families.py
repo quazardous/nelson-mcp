@@ -7,8 +7,8 @@
 
 from types import SimpleNamespace
 
-from plugin.modules.mcp.protocol import MCPProtocolHandler
-from plugin.modules.mcp import PRESETS
+from nelson_mcp.modules.mcp.protocol import MCPProtocolHandler
+from nelson_mcp.modules.mcp import PRESETS
 
 
 class _Registry:
@@ -47,6 +47,6 @@ def test_presets_leave_tables_optional():
 
 
 def test_an_uncommented_preset_line_is_its_pattern():
-    from plugin.modules.mcp import parse_tool_lines
+    from nelson_mcp.modules.mcp import parse_tool_lines
     text = "text_read\n# text_set\ntable_*        (table tools: uncomment)\n"
     assert parse_tool_lines(text) == {"text_read", "table_*"}

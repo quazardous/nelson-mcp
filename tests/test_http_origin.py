@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for browser-origin validation in plugin.framework.http_server.
+"""Tests for browser-origin validation in nelson_mcp.framework.http_server.
 
 The MCP Streamable HTTP spec requires validating the Origin header on all
 incoming connections. Nelson binds to localhost, which protects nothing on
@@ -13,8 +13,8 @@ LibreOffice through the MCP endpoint and read the answer.
 
 import pytest
 
-from plugin.framework import http_server
-from plugin.framework.http_server import (
+from nelson_mcp.framework import http_server
+from nelson_mcp.framework.http_server import (
     origin_allowed,
     send_cors_headers,
     set_allowed_origins,

@@ -7,7 +7,7 @@
 
 import pytest
 
-from plugin.modules.writer import format_support as fs
+from nelson_mcp.modules.writer import format_support as fs
 
 
 @pytest.mark.parametrize("content, expected", [

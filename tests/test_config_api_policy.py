@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from plugin.modules.http.config_api_policy import (
+from nelson_mcp.modules.http.config_api_policy import (
     MASK, is_protected, refused_keys, shown)
 
 

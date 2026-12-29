@@ -7,7 +7,7 @@
 
 import pytest
 
-from plugin.modules.calc.query_engine import QueryError, run_query
+from nelson_mcp.modules.calc.query_engine import QueryError, run_query
 
 H = ["country", "year", "iso_code", "co2"]
 ROWS = [

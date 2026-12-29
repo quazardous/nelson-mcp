@@ -3,11 +3,11 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for plugin.framework.tool_base."""
+"""Tests for nelson_mcp.framework.tool_base."""
 
 import pytest
 
-from plugin.framework.tool_base import (
+from nelson_mcp.framework.tool_base import (
     ToolBase, TOOL_GROUPS, _GROUP_BY_PREFIX)
 
 
@@ -153,7 +153,7 @@ class TestEveryRealToolIsGrouped:
         import os
         import re
         root = os.path.join(os.path.dirname(os.path.dirname(
-            os.path.abspath(__file__))), "plugin", "modules")
+            os.path.abspath(__file__))), "nelson_mcp", "modules")
         names = []
         for dirpath, _dirs, files in os.walk(root):
             if "tools" not in dirpath.split(os.sep):

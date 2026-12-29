@@ -7,7 +7,7 @@
 
 import pytest
 
-from plugin.modules.ai_images_openai import provider as mod
+from nelson_mcp.modules.ai_images_openai import provider as mod
 
 
 def _sent(model, width=1024, height=1024):

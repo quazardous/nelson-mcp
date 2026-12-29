@@ -7,7 +7,7 @@
 
 import pytest
 
-from plugin.modules.calc.array_formula import (
+from nelson_mcp.modules.calc.array_formula import (
     result_range, returns_array, top_level_calls)
 
 

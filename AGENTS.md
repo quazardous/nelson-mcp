@@ -10,12 +10,12 @@
 ## Where is what
 
 ```
-plugin/main.py              Entry point, bootstrap
-plugin/version.py           Version (single source of truth)
-plugin/plugin.yaml          Global config schema
-plugin/_manifest.py         Generated — do not edit
-plugin/framework/           Core engine (services, tools, events, config, http, dialogs)
-plugin/modules/<name>/      Feature modules (module.yaml + __init__.py + tools/ + services/)
+nelson_mcp/main.py              Entry point, bootstrap
+nelson_mcp/version.py           Version (single source of truth)
+nelson_mcp/plugin.yaml          Global config schema
+nelson_mcp/_manifest.py         Generated — do not edit
+nelson_mcp/framework/           Core engine (services, tools, events, config, http, dialogs)
+nelson_mcp/modules/<name>/      Feature modules (module.yaml + __init__.py + tools/ + services/)
 extension/                  Static LO files (XCU, manifest, assets)
 scripts/                    Build & deploy scripts
 tests/                      Pytest suite (must pass — 'make test' is a gate)
@@ -75,7 +75,7 @@ the assertion is something you have to *look* at.
 >
 > ```bash
 > NEW=$(ls -dt /tmp/lo_dev_profile/user/uno_packages/cache/uno_packages/*/nelson.oxt | head -1)
-> grep -c my_new_symbol "$NEW/plugin/.../file.py"     # 0 = stale install, not a bug
+> grep -c my_new_symbol "$NEW/nelson_mcp/.../file.py"     # 0 = stale install, not a bug
 > ```
 >
 > The reliable sequence is remove, wipe the cache, then add:
@@ -97,7 +97,7 @@ because a release has gates that are easy to skip, most importantly that the
 skips it produces an extension that installs and then fails on Windows.
 
 ```bash
-# 1. bump EXTENSION_VERSION in plugin/version.py
+# 1. bump EXTENSION_VERSION in nelson_mcp/version.py
 # 2. add the matching section to CHANGELOG.md (the script extracts release notes from it)
 make release-dry     # runs every gate, builds, publishes nothing
 make release         # tags, pushes, creates the GitHub release with the .oxt
@@ -133,14 +133,14 @@ a non-UTF-8 / CJK Windows box, which is the class of bug behind #16/#17.
 ```
 module.yaml -> generate_manifest.py -> _manifest.py + XCS/XCU + XDL
 icon.svg    -> magick (ImageMagick)  -> build/generated/assets/*.png
-extension/ + plugin/ + vendor/ + build/generated/ -> build_oxt.py -> .oxt
+extension/ + nelson_mcp/ + vendor/ + build/generated/ -> build_oxt.py -> .oxt
 ```
 
 **Icons**: PNGs are generated from `extension/assets/icon.svg` into `build/generated/assets/` (requires ImageMagick `magick`). The Docker builder includes ImageMagick — use `make docker-build` if `magick` is not installed locally.
 
 ## Module structure
 
-Each module in `plugin/modules/<name>/`:
+Each module in `nelson_mcp/modules/<name>/`:
 - `module.yaml` — deps, config schema, actions, menus
 - `__init__.py` — extends `ModuleBase`
 - `tools/` — extends `ToolBase`
@@ -153,7 +153,7 @@ Auto-discovered at build time by `generate_manifest.py`.
 - **UNO context**: NEVER store `ctx` from `initialize()`. Use `get_ctx()` from `framework/uno_context.py`.
 - **Config**: Namespaced `"module.key"`, access via `ModuleConfigProxy`. Override: `NELSON_SET_CONFIG="key=val,..."`.
 - **Document scoping**: `self.xFrame.getController().getModel()` — never `desktop.getCurrentComponent()`.
-- **Sidebar**: Panels use programmatic layout (`plugin/framework/panel_layout.py`), not XDL. Use `create_panel_window()` + `add_control()` for new panels.
+- **Sidebar**: Panels use programmatic layout (`nelson_mcp/framework/panel_layout.py`), not XDL. Use `create_panel_window()` + `add_control()` for new panels.
 - **Writer drawing layer**: `hasattr(model, "getDrawPages")` is True for Writer. Use `supportsService()`.
 - **Doc types**: `detect_doc_type()` returns `"writer"`, `"calc"`, `"impress"`, or `"draw"` (Impress and Draw are distinct). Use `doc_types = ["draw", "impress"]` for tools that work on both.
 - **Doc-type param namespacing**: Unified tools use nested objects (`"writer": {...}`, `"calc": {...}`) for doc-type-specific params. `_flatten_doc_type_params()` in `ToolRegistry` merges the matching block before `execute()`. Tool code stays flat.
@@ -161,7 +161,7 @@ Auto-discovered at build time by `generate_manifest.py`.
 - **Text offsets**: a cursor's `getString()` writes a paragraph break as the platform's line end (1 char on Linux/macOS, 2 on Windows). Never assume a break length or move with `goRight(n)`; place offsets with `ops.body_offsets()` + `ops.position_at()`.
 - **Draw page resolution**: Use `get_draw_page(ctx, page_index=, sheet_name=)` from `draw/bridge.py` — handles Writer (single page), Calc (per-sheet), Draw/Impress (multi-page).
 - **Mutation classification is name-derived**: when a tool leaves `is_mutation` unset, `ToolBase.detects_mutation()` infers it from a name *prefix* (`get_`, `read_`, `list_`, `find_`, `search_`, `resolve_`…). Since tools are named `domain_verb`, the verb is at the **end**, so the fallback no longer matches — **always set `is_mutation` explicitly on a new tool**. Getting it wrong is silent: a read classified as a write auto-enables track changes, opens an undo context and burns an action id on every call. A tool that dispatches on an `action` argument should override `detects_mutation(**kwargs)` instead.
-- **Tool names are strings, never identifiers**: renaming a tool means editing string literals only. `image_utils.insert_image()`, `ImageService.generate_image()` and the vendored `aihordeclient.generate_image()` are *functions* that happen to share names with tools — a blind search/replace corrupts them. Never touch `plugin/lib/` (vendored).
+- **Tool names are strings, never identifiers**: renaming a tool means editing string literals only. `image_utils.insert_image()`, `ImageService.generate_image()` and the vendored `aihordeclient.generate_image()` are *functions* that happen to share names with tools — a blind search/replace corrupts them. Never touch `nelson_mcp/lib/` (vendored).
 - **Former names must keep working**: add the old name to `aliases` rather than breaking callers. For a merged tool use the mapping form, which pins the arguments the old name implied: `aliases = {"add_table_rows": {"action": "add", "axis": "rows"}}`.
 
 ## Cross-renderer testing

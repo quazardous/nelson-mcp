@@ -5,7 +5,7 @@
 
 """Writer tables read by cell name, not by column count (GitHub #45)."""
 
-from plugin.modules.writer.tools.tables import group_cell_names
+from nelson_mcp.modules.writer.tools.tables import group_cell_names
 
 
 def test_a_regular_table_is_a_grid():

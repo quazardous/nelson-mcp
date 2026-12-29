@@ -12,8 +12,8 @@ machine — a non-loopback bind, or a tunnel — a token is the only protection.
 
 import pytest
 
-from plugin.framework import http_server
-from plugin.framework.http_server import (
+from nelson_mcp.framework import http_server
+from nelson_mcp.framework.http_server import (
     ExposureRefused,
     HttpServer,
     auth_ok,

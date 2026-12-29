@@ -13,8 +13,8 @@ tool could use.
 
 import pytest
 
-from plugin.modules.core.services.document import DocumentService
-from plugin.modules.mcp.active_doc import ActiveDocumentWatcher
+from nelson_mcp.modules.core.services.document import DocumentService
+from nelson_mcp.modules.mcp.active_doc import ActiveDocumentWatcher
 
 
 class Component:

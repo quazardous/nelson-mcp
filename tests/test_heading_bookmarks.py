@@ -11,8 +11,8 @@ level, bookmarks anchored on a paragraph, a modified flag and an undo manager.
 
 import pytest
 
-from plugin.modules.writer_nav.services import save_hook
-from plugin.modules.writer_nav.services.bookmarks import BookmarkService
+from nelson_mcp.modules.writer_nav.services import save_hook
+from nelson_mcp.modules.writer_nav.services.bookmarks import BookmarkService
 
 
 class Para:

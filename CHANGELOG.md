@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The Python package is now `nelson_mcp`, no longer `plugin`** (GitHub
+  #63). LibreOffice runs every Python extension in one interpreter, so an
+  extension of the same family with its own top-level `plugin` package
+  (LibreHarper, WriterAgent) got Nelson's instead and failed to load. The
+  source tree moves from `plugin/` to `nelson_mcp/`; the extension id,
+  settings and tool names do not change.
+
 ### Fixed
 
 - **The tool reference page (`/api/tools`) listed 26 tools out of 137**

@@ -7,7 +7,7 @@
 
 import pytest
 
-from plugin.modules.doc.load_questions import describe, lock_owner
+from nelson_mcp.modules.doc.load_questions import describe, lock_owner
 
 
 def _locked(tmp_path, content):
@@ -66,7 +66,7 @@ def test_other_questions_have_their_own_code(kind, code):
 
 def test_infer_kind_from_the_file(tmp_path):
     import zipfile
-    from plugin.modules.doc.load_questions import infer_kind
+    from nelson_mcp.modules.doc.load_questions import infer_kind
     locked = _locked(tmp_path, "Ana,ana,pc,22.09.2026 10:00,x;")
     assert infer_kind(locked) == "LockedDocumentRequest"
     broken = tmp_path / "broken.odt"

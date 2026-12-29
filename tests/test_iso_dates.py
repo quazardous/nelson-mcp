@@ -9,7 +9,7 @@ import datetime
 
 import pytest
 
-from plugin.modules.calc.iso_dates import literal_text, parse_iso, serial
+from nelson_mcp.modules.calc.iso_dates import literal_text, parse_iso, serial
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -46,7 +46,7 @@ def test_apostrophe_keeps_text():
 
 
 def test_column_ranges():
-    from plugin.modules.calc.tools.columns import parse_columns
+    from nelson_mcp.modules.calc.tools.columns import parse_columns
     assert parse_columns("B") == (1, 1)
     assert parse_columns("c:a") == (0, 2)
     assert parse_columns("AA:AB") == (26, 27)

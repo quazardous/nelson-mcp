@@ -170,7 +170,7 @@ if (Test-Path $packagesDir) {
     Get-ChildItem $packagesDir -Directory -Filter "*.tmp_" -ErrorAction SilentlyContinue | ForEach-Object {
         $oxtDir = Join-Path $_.FullName $ExtensionOxt
         if (Test-Path $oxtDir) {
-            $hasVersion = Test-Path (Join-Path $oxtDir "plugin\version.py")
+            $hasVersion = Test-Path (Join-Path $oxtDir "nelson_mcp\version.py")
             $hasReg     = Test-Path (Join-Path $oxtDir "registration.py")
             if ((-not $hasVersion) -and (-not $hasReg)) {
                 Write-Info "Ghost install found: $($_.Name)"

@@ -7,9 +7,9 @@
 
 import pytest
 
-from plugin.framework.tool_base import TOOL_GROUPS
-from plugin.modules.writer import equations as eq
-from plugin.modules.writer.tools import equations as tools
+from nelson_mcp.framework.tool_base import TOOL_GROUPS
+from nelson_mcp.modules.writer import equations as eq
+from nelson_mcp.modules.writer.tools import equations as tools
 
 
 class _Cell:

@@ -46,7 +46,7 @@ Five threads were queued on `SolarMutex::doAcquire` in the capture.
 
 ## The lead: `nelson-prebuild` calls getCurrentComponent() off the main thread
 
-`plugin/modules/core/__init__.py:70` — `CoreModule.start_background()` spawns a
+`nelson_mcp/modules/core/__init__.py:70` — `CoreModule.start_background()` spawns a
 daemon thread and never posts its UNO work to the main thread:
 
 ```python
@@ -60,7 +60,7 @@ threading.Thread(target=self._prebuild_cache,
 doc = self._doc_svc.get_active_document()
 ```
 
-and `get_active_document` (`plugin/modules/core/services/document.py:175`) is a
+and `get_active_document` (`nelson_mcp/modules/core/services/document.py:175`) is a
 bare `desktop.getCurrentComponent()` — precisely the call in the backtrace, and
 precisely the call `AGENTS.md` forbids:
 
@@ -76,7 +76,7 @@ Contrast in the same file: `_attach_page_logger()` does the same kind of work
 
 ### Second caller of the same shape
 
-`plugin/modules/mcp/__init__.py:225` — the `listChanged` poller (#24) calls
+`nelson_mcp/modules/mcp/__init__.py:225` — the `listChanged` poller (#24) calls
 `get_active_document()` every 2 s from a background thread for as long as an
 SSE client is connected. Not boot-specific, so not a candidate for #35/#37, but
 the same rule violation and the same deadlock ingredients.
@@ -144,7 +144,7 @@ Thread-14 (process_request?)  Desktop::getCurrentComponent -> SolarMutex        
 Three things in Nelson line up to make this possible:
 
 1. **`_update_menu_icons` runs UNO off the main thread.** `notify_menu_update()`
-   (`plugin/main.py`) starts a fresh thread for it on *every* `menu:update`
+   (`nelson_mcp/main.py`) starts a fresh thread for it on *every* `menu:update`
    event, and it does `import uno`, loads graphics and writes ImageManagers
    there. Same rule violation as `nelson-prebuild`.
 2. **PyUNO proxies die on whatever thread drops them.** The text cursor was

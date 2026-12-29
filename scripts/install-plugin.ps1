@@ -228,14 +228,14 @@ function Install-ToCache {
 
     $deployed = 0
 
-    # plugin/
-    $pluginSrc = Join-Path $ProjectRoot "plugin"
-    $pluginDst = Join-Path $extDir "plugin"
+    # nelson_mcp/
+    $pluginSrc = Join-Path $ProjectRoot "nelson_mcp"
+    $pluginDst = Join-Path $extDir "nelson_mcp"
     if (Test-Path $pluginDst) { Remove-Item -Path $pluginDst -Recurse -Force }
     Copy-Item -Path $pluginSrc -Destination $pluginDst -Recurse -Force
     Get-ChildItem -Path $pluginDst -Recurse -Include "__pycache__", "*.pyc", "module.yaml" -ErrorAction SilentlyContinue |
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Host "    plugin/ synced"
+    Write-Host "    nelson_mcp/ synced"
     $deployed++
 
     # extension/ resources -> .oxt root

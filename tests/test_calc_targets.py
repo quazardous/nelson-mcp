@@ -7,11 +7,11 @@
 
 import pytest
 
-from plugin.modules.calc.address_utils import same_sheet_name
-from plugin.modules.calc.bridge import CalcBridge
-from plugin.modules.calc.manipulator import CellManipulator
-from plugin.modules.calc.tools.comments import _split_cell_sheet
-from plugin.modules.calc.tools.sheets import _error_text
+from nelson_mcp.modules.calc.address_utils import same_sheet_name
+from nelson_mcp.modules.calc.bridge import CalcBridge
+from nelson_mcp.modules.calc.manipulator import CellManipulator
+from nelson_mcp.modules.calc.tools.comments import _split_cell_sheet
+from nelson_mcp.modules.calc.tools.sheets import _error_text
 
 
 class Names:

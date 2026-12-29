@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for plugin.modules.core.services.config (ConfigService + ModuleConfigProxy)."""
+"""Tests for nelson_mcp.modules.core.services.config (ConfigService + ModuleConfigProxy)."""
 
 import json
 import os
@@ -11,12 +11,12 @@ import tempfile
 
 import pytest
 
-from plugin.modules.core.services.config import (
+from nelson_mcp.modules.core.services.config import (
     ConfigService,
     ConfigAccessError,
     ModuleConfigProxy,
 )
-from plugin.framework.event_bus import EventBus
+from nelson_mcp.framework.event_bus import EventBus
 
 
 @pytest.fixture

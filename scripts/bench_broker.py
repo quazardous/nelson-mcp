@@ -27,8 +27,8 @@ sys.path.insert(0, ROOT)
 
 def collect_tools():
     """Instantiate all ToolBase subclasses from the codebase."""
-    from plugin.framework.tool_base import ToolBase
-    from plugin.framework.schema_convert import to_openai_schema
+    from nelson_mcp.framework.tool_base import ToolBase
+    from nelson_mcp.framework.schema_convert import to_openai_schema
     import importlib
     import inspect
     import pkgutil
@@ -36,11 +36,11 @@ def collect_tools():
     tools = []
     # Scan tool packages
     packages = [
-        "plugin.modules.writer.tools",
-        "plugin.modules.common.tools",
-        "plugin.modules.batch.tools",
-        "plugin.modules.calc.tools",
-        "plugin.modules.draw.tools",
+        "nelson_mcp.modules.writer.tools",
+        "nelson_mcp.modules.common.tools",
+        "nelson_mcp.modules.batch.tools",
+        "nelson_mcp.modules.calc.tools",
+        "nelson_mcp.modules.draw.tools",
     ]
     for pkg_name in packages:
         try:
@@ -73,7 +73,7 @@ def filter_for_writer(tools):
 
 
 def make_schemas(tools):
-    from plugin.framework.schema_convert import to_openai_schema
+    from nelson_mcp.framework.schema_convert import to_openai_schema
     return [to_openai_schema(t) for t in tools]
 
 

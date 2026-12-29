@@ -7,7 +7,7 @@
 
 import pytest
 
-from plugin.modules.writer.change_review import clip, paragraph_of, review
+from nelson_mcp.modules.writer.change_review import clip, paragraph_of, review
 
 CHANGES = ([{"type": "Insert", "author": "Agent", "i": i} for i in range(5)]
            + [{"type": "Delete", "author": "Agent", "i": i} for i in range(5)]

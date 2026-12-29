@@ -12,7 +12,7 @@ so on Windows every range drifted a character per paragraph.
 
 import pytest
 
-from plugin.modules.writer.ops import body_offsets
+from nelson_mcp.modules.writer.ops import body_offsets
 
 
 class _Para:

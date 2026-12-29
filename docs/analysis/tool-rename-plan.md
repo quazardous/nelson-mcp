@@ -14,15 +14,15 @@ followed the convention and were left alone.
 
 ## CRITICAL — cross-references to update with every rename
 
-A tool's MCP name = its `name = "..."` class attribute (`plugin/framework/tool_registry.py` keys by `tool.name`). But these places ALSO reference tool names and break silently if not updated:
+A tool's MCP name = its `name = "..."` class attribute (`nelson_mcp/framework/tool_registry.py` keys by `tool.name`). But these places ALSO reference tool names and break silently if not updated:
 
-- **MCP presets** — `plugin/modules/mcp/__init__.py` `PRESETS` dict (writer-edit, writer-read, calc, gallery, minimal). Lists tool names explicitly. MUST update.
+- **MCP presets** — `nelson_mcp/modules/mcp/__init__.py` `PRESETS` dict (writer-edit, writer-read, calc, gallery, minimal). Lists tool names explicitly. MUST update.
 - **Tool descriptions** that cite other tools (e.g. "from list_images", "use fit_image afterwards", "from list_images)"). grep each old name in all `tools/*.py` descriptions.
-- **Launcher prompts** — `plugin/modules/launcher_claude/prompts/skills/nelson/SKILL.md`, `plugin/modules/launcher_opencode/prompts/AGENTS.md`.
-- **Config text** — `plugin/modules/writer/module.yaml` (label/description mention `search_in_document` → becomes `text_search`).
+- **Launcher prompts** — `nelson_mcp/modules/launcher_claude/prompts/skills/nelson/SKILL.md`, `nelson_mcp/modules/launcher_opencode/prompts/AGENTS.md`.
+- **Config text** — `nelson_mcp/modules/writer/module.yaml` (label/description mention `search_in_document` → becomes `text_search`).
 - **Docs** — `QUICKSTART.md`, `docs/impress-roadmap.md`, `docs/howto/setup-image-gallery.md`, `docs/tool-descriptions.md`. (Do NOT rewrite `CHANGELOG.md` history; only new entries use new names.)
-- **HTML** — `plugin/modules/mcp/templates/tool_reference.html` (check if generated or static).
-- **batch** — `plugin/modules/batch/tools/batch.py:212` calls `tool_reg.execute(tool_name, ...)` with a RUNTIME-provided name (from the batch payload), so no static reference to fix there.
+- **HTML** — `nelson_mcp/modules/mcp/templates/tool_reference.html` (check if generated or static).
+- **batch** — `nelson_mcp/modules/batch/tools/batch.py:212` calls `tool_reg.execute(tool_name, ...)` with a RUNTIME-provided name (from the batch payload), so no static reference to fix there.
 
 After each domain commit: `kill → deploy → launch → nelson_log` (check 159 tools load, no errors), then call a couple of renamed tools via `mcp__mcp-dev__ (nelson-dev)`.
 
@@ -254,7 +254,7 @@ Done in 12 commits, one per domain, each deployed and exercised live.
 2. **Renaming must be string-scoped.** A blind global replace corrupts
    code: `image_utils.insert_image()`, `ImageService.generate_image()` and
    the vendored `aihordeclient.generate_image()` share names with tools.
-   Only string literals may be rewritten; `plugin/lib/` never.
+   Only string literals may be rewritten; `nelson_mcp/lib/` never.
 3. **Guards keyed on the called name.** The track-changes exemption and
    the `execute_batch` recursion guard compared the literal name the
    caller used, so an aliased call walked straight past them. They now

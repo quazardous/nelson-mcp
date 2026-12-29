@@ -241,12 +241,12 @@ install_to_cache() {
     # Sync project files into the cache
     local deployed=0
 
-    # plugin/
+    # nelson_mcp/
     rsync -av --delete \
         --exclude '__pycache__' --exclude '*.pyc' \
         --exclude 'module.yaml' \
-        "$PROJECT_ROOT/plugin/" "$ext_dir/plugin/"
-    echo "    plugin/ synced"
+        "$PROJECT_ROOT/nelson_mcp/" "$ext_dir/nelson_mcp/"
+    echo "    nelson_mcp/ synced"
     deployed=$((deployed + 1))
 
     # extension/ resources -> .oxt root

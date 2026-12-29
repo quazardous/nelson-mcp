@@ -343,7 +343,7 @@ hand: the script enforces gates that are easy to forget, above all that the
 built `.oxt` actually contains the bundled Windows `pysqlite3` payload. A Linux
 build without it installs fine locally and breaks on Windows.
 
-1. Bump `EXTENSION_VERSION` in `plugin/version.py`
+1. Bump `EXTENSION_VERSION` in `nelson_mcp/version.py`
 2. Add the matching section to `CHANGELOG.md` — the script extracts the release
    notes from it, so the heading must match the version exactly
 3. Commit and push, with `make test` green

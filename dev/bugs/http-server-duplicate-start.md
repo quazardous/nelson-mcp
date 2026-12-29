@@ -30,10 +30,10 @@ after being killed.
 
 ## Causes
 
-1. `plugin/framework/http_server.py` bound the socket once, with no
+1. `nelson_mcp/framework/http_server.py` bound the socket once, with no
    tolerance for the restart race, and `_ThreadedHTTPServer` did not set
    `allow_reuse_address`.
-2. `plugin/modules/http/__init__.py` `_start_server()` did
+2. `nelson_mcp/modules/http/__init__.py` `_start_server()` did
    `self._server = None` in its `except`, so a failed start could drop
    the handle to a listener that was still bound — leaving
    `_stop_server()` a no-op and the status/menu reporting a server that

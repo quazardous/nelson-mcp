@@ -4,16 +4,16 @@ build/
 
 # Persistent download cache (pysqlite3 wheels — survives `make clean`)
 .cache/
-plugin/_manifest.py
+nelson_mcp/_manifest.py
 extension/META-INF/manifest.xml
 extension/description.xml
 
 # Vendored dependencies (make vendor)
 vendor/
-plugin/lib/snowballstemmer/
-plugin/lib/pysqlite3/
-plugin/lib/sqlite3/
-plugin/_build_id.py
+nelson_mcp/lib/snowballstemmer/
+nelson_mcp/lib/pysqlite3/
+nelson_mcp/lib/sqlite3/
+nelson_mcp/_build_id.py
 
 # Python
 *.pyc

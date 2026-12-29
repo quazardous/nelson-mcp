@@ -112,7 +112,7 @@ class Harness:
         # The Windows payload is the one packaging mistake that survives a
         # green build, so check it here too rather than only at release.
         with zipfile.ZipFile(oxt) as z:
-            if not any(n.startswith("plugin/lib/pysqlite3/") for n in z.namelist()):
+            if not any(n.startswith("nelson_mcp/lib/pysqlite3/") for n in z.namelist()):
                 raise Fail("%s has no bundled pysqlite3 — it would fail on "
                            "Windows (run scripts/fetch_sqlite3.py)" % oxt)
         if self.wbox:
@@ -457,7 +457,7 @@ def check_handshake(h):
     version = res.get("serverInfo", {}).get("version")
     expected = _declared_version()
     if version != expected:
-        raise Fail("server reports %r, plugin/version.py says %r"
+        raise Fail("server reports %r, nelson_mcp/version.py says %r"
                    % (version, expected))
     return "version %s, listChanged advertised" % version
 
@@ -2785,7 +2785,7 @@ CHECKS = [
 
 def _declared_version():
     ns = {}
-    with open(os.path.join(ROOT, "plugin", "version.py"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "nelson_mcp", "version.py"), encoding="utf-8") as f:
         exec(f.read(), ns)                               # noqa: S102
     return ns["EXTENSION_VERSION"]
 

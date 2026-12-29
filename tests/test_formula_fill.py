@@ -10,7 +10,7 @@ import types
 
 import pytest
 
-from plugin.modules.calc.manipulator import CellManipulator
+from nelson_mcp.modules.calc.manipulator import CellManipulator
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +75,7 @@ class Bridge:
 
     @staticmethod
     def parse_range_string(address):
-        from plugin.modules.calc.address_utils import parse_range_string
+        from nelson_mcp.modules.calc.address_utils import parse_range_string
         return parse_range_string(address)
 
     @staticmethod

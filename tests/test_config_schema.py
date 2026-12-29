@@ -3,11 +3,11 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for plugin.framework.config_schema (build-time XCS/XCU generation)."""
+"""Tests for nelson_mcp.framework.config_schema (build-time XCS/XCU generation)."""
 
 import pytest
 
-from plugin.framework.config_schema import generate_xcs, generate_xcu
+from nelson_mcp.framework.config_schema import generate_xcs, generate_xcu
 
 
 SAMPLE_CONFIG = {

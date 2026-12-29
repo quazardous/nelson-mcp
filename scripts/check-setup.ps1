@@ -197,9 +197,9 @@ Write-Host ""
 Write-Host "Project" -ForegroundColor White
 Write-Host "-------"
 
-if ($python -and (Test-Path "$ProjectRoot\plugin\version.py")) {
+if ($python -and (Test-Path "$ProjectRoot\nelson_mcp\version.py")) {
     try {
-        $extVer = & $python -c "import sys; sys.path.insert(0, r'$ProjectRoot'); from plugin.version import EXTENSION_VERSION; print(EXTENSION_VERSION)" 2>&1
+        $extVer = & $python -c "import sys; sys.path.insert(0, r'$ProjectRoot'); from nelson_mcp.version import EXTENSION_VERSION; print(EXTENSION_VERSION)" 2>&1
         if ($LASTEXITCODE -eq 0) {
             Write-Ok "Extension version: $extVer"
         } else {
@@ -209,7 +209,7 @@ if ($python -and (Test-Path "$ProjectRoot\plugin\version.py")) {
         Write-Warn "Could not read extension version"
     }
 } else {
-    Write-Warn "plugin/version.py not found"
+    Write-Warn "nelson_mcp/version.py not found"
 }
 
 if (Test-Path "$ProjectRoot\vendor") {

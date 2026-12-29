@@ -7,11 +7,11 @@
 
 from types import SimpleNamespace
 
-from plugin.framework.service_registry import ServiceRegistry
-from plugin.framework.tool_base import ToolBase
-from plugin.framework.tool_registry import ToolRegistry
-from plugin.modules.mcp import _flag
-from plugin.modules.mcp.protocol import MCPProtocolHandler
+from nelson_mcp.framework.service_registry import ServiceRegistry
+from nelson_mcp.framework.tool_base import ToolBase
+from nelson_mcp.framework.tool_registry import ToolRegistry
+from nelson_mcp.modules.mcp import _flag
+from nelson_mcp.modules.mcp.protocol import MCPProtocolHandler
 
 
 def _tool(name, doc_types):

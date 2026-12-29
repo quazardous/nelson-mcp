@@ -161,15 +161,15 @@ echo ""
 echo -e "${BOLD}Project${NC}"
 echo "-------"
 
-if [[ -f "$PROJECT_ROOT/plugin/version.py" ]]; then
+if [[ -f "$PROJECT_ROOT/nelson_mcp/version.py" ]]; then
     EXT_VER=$("$PYTHON" -c "
 import sys; sys.path.insert(0, '$PROJECT_ROOT')
-from plugin.version import EXTENSION_VERSION
+from nelson_mcp.version import EXTENSION_VERSION
 print(EXTENSION_VERSION)
 " 2>/dev/null || echo "?")
     ok "Extension version: $EXT_VER"
 else
-    warn "plugin/version.py not found"
+    warn "nelson_mcp/version.py not found"
 fi
 
 if [[ -d "$PROJECT_ROOT/vendor" ]] && [[ "$(ls -A "$PROJECT_ROOT/vendor" 2>/dev/null)" ]]; then

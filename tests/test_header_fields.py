@@ -7,7 +7,7 @@
 
 import pytest
 
-from plugin.modules.writer.tools.headers import parse_field_tokens
+from nelson_mcp.modules.writer.tools.headers import parse_field_tokens
 
 
 def test_tokens_become_fields():

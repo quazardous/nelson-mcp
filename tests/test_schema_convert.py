@@ -3,10 +3,10 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for plugin.framework.schema_convert."""
+"""Tests for nelson_mcp.framework.schema_convert."""
 
-from plugin.framework.tool_base import ToolBase
-from plugin.framework.schema_convert import to_mcp_schema
+from nelson_mcp.framework.tool_base import ToolBase
+from nelson_mcp.framework.schema_convert import to_mcp_schema
 
 
 class SampleTool(ToolBase):

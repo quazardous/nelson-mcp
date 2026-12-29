@@ -11,10 +11,10 @@ dev = [
 ]
 
 [tool.setuptools.dynamic]
-version = {attr = "plugin.version.EXTENSION_VERSION"}
+version = {attr = "nelson_mcp.version.EXTENSION_VERSION"}
 
 [tool.setuptools.packages.find]
-include = ["plugin*"]
+include = ["nelson_mcp*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -15,10 +15,10 @@ import json
 
 import pytest
 
-from plugin.modules.launcher_claude import ClaudeProvider
-from plugin.modules.launcher_gemini import GeminiProvider
-from plugin.modules.launcher_opencode import OpenCodeProvider
-from plugin.modules.tunnel import TunnelManager
+from nelson_mcp.modules.launcher_claude import ClaudeProvider
+from nelson_mcp.modules.launcher_gemini import GeminiProvider
+from nelson_mcp.modules.launcher_opencode import OpenCodeProvider
+from nelson_mcp.modules.tunnel import TunnelManager
 
 
 class _Cfg(dict):

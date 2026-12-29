@@ -9,7 +9,7 @@ import gc
 
 import pytest
 
-from plugin.modules.core.services.document import DocumentCache
+from nelson_mcp.modules.core.services.document import DocumentCache
 
 
 class Proxy:
@@ -140,7 +140,7 @@ class Untouchable:
 
 
 def test_get_doc_id_does_not_touch_the_document():
-    from plugin.modules.core.services.document import DocumentService
+    from nelson_mcp.modules.core.services.document import DocumentService
     svc = DocumentService()
     model = Untouchable()
     assert svc.get_doc_id(model) == svc.get_doc_id(model)
@@ -154,7 +154,7 @@ class Closed(Proxy):
 
 
 def test_doc_key_of_a_closed_document_registers_nothing():
-    from plugin.modules.core.services.document import DocumentService
+    from nelson_mcp.modules.core.services.document import DocumentService
     svc = DocumentService.__new__(DocumentService)
     doc = Model()
     known = DocumentCache.key(Proxy(doc))
@@ -179,7 +179,7 @@ class _Closed:
 
 def test_a_pinned_document_stays_active_then_expires(monkeypatch):
     """#2850: focus can bounce back to the previous window under KDE."""
-    from plugin.modules.core.services import document as mod
+    from nelson_mcp.modules.core.services import document as mod
     svc = mod.DocumentService.__new__(mod.DocumentService)
     now = [100.0]
     monkeypatch.setattr(mod.time, "monotonic", lambda: now[0])

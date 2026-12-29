@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from plugin.modules.writer import change_author as ca
+from nelson_mcp.modules.writer import change_author as ca
 
 
 class Config:

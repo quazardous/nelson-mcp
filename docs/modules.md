@@ -7,7 +7,7 @@
 ## Module layout
 
 ```
-plugin/modules/my_module/
+nelson_mcp/modules/my_module/
 ├── module.yaml          # Manifest (deps, config, actions, menus, shortcuts)
 ├── __init__.py          # Module class (extends ModuleBase)
 ├── tools/               # Auto-discovered ToolBase subclasses
@@ -109,12 +109,12 @@ This is the answer to "merge modules vs split config pages": **modules stay sepa
 
 ## UNO context
 
-Never store `ctx` from `initialize()`. Use `get_ctx()` from `plugin.framework.uno_context` for a fresh context every time.
+Never store `ctx` from `initialize()`. Use `get_ctx()` from `nelson_mcp.framework.uno_context` for a fresh context every time.
 
 ## Creating a module
 
-1. Create `plugin/modules/my_module/module.yaml`
-2. Create `plugin/modules/my_module/__init__.py` with `Module(ModuleBase)`
+1. Create `nelson_mcp/modules/my_module/module.yaml`
+2. Create `nelson_mcp/modules/my_module/__init__.py` with `Module(ModuleBase)`
 3. `make deploy` — auto-discovered, everything generated
 
 ## Build pipeline

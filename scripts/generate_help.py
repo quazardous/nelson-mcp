@@ -27,7 +27,7 @@ import sys
 import yaml
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODULES_DIR = os.path.join(PROJECT_ROOT, "plugin", "modules")
+MODULES_DIR = os.path.join(PROJECT_ROOT, "nelson_mcp", "modules")
 HOWTO_DIR = os.path.join(PROJECT_ROOT, "docs", "howto")
 HELP_DIR = os.path.join(PROJECT_ROOT, "build", "help")
 
@@ -57,7 +57,7 @@ def _discover_tools(module_path, module_name):
         sys.path.insert(0, PROJECT_ROOT)
 
     tools = []
-    package = "plugin.modules.%s.tools" % module_name.replace(".", "_")
+    package = "nelson_mcp.modules.%s.tools" % module_name.replace(".", "_")
 
     for fn in sorted(os.listdir(tools_dir)):
         if fn.startswith("_") or not fn.endswith(".py"):

@@ -9,8 +9,8 @@
 import logging
 import threading
 
-from plugin.framework.main_thread import warn_if_off_main_thread
-from plugin.modules.mcp.active_doc import ActiveDocumentWatcher
+from nelson_mcp.framework.main_thread import warn_if_off_main_thread
+from nelson_mcp.modules.mcp.active_doc import ActiveDocumentWatcher
 
 
 class DocSvc:

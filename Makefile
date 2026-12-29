@@ -77,8 +77,8 @@ else
     HOME_DIR = $(HOME)
 endif
 
-EXTENSION_VERSION := $(shell $(PYTHON) -c "from plugin.version import EXTENSION_VERSION; print(EXTENSION_VERSION)" 2>/dev/null || echo "0.0.0")
-BUILD_TAG := $(shell $(PYTHON) -c "from plugin.version import BUILD_TAG; print(BUILD_TAG)" 2>/dev/null || echo "")
+EXTENSION_VERSION := $(shell $(PYTHON) -c "from nelson_mcp.version import EXTENSION_VERSION; print(EXTENSION_VERSION)" 2>/dev/null || echo "0.0.0")
+BUILD_TAG := $(shell $(PYTHON) -c "from nelson_mcp.version import BUILD_TAG; print(BUILD_TAG)" 2>/dev/null || echo "")
 OXT_NAME = $(EXTENSION_NAME)-$(EXTENSION_VERSION)$(BUILD_TAG)
 
 # ── Phony targets ────────────────────────────────────────────────────────────
@@ -246,7 +246,7 @@ rebuild: clean build
 
 # ── Release ────────────────────────────────────────────────────────────────
 # Disciplined, one-command release: pre-flight gates, Windows-complete build,
-# tag, push, and GitHub release with the .oxt asset. Bump plugin/version.py and
+# tag, push, and GitHub release with the .oxt asset. Bump nelson_mcp/version.py and
 # update CHANGELOG.md first. See scripts/release.sh for the full gate list.
 release:
 	bash $(SCRIPTS)/release.sh
@@ -258,7 +258,7 @@ release-dry:
 _build: vendor manifest rdb icons sqlite3
 ifneq ($(BUILD_TAG),)
 	@echo ""
-	@echo "  *** WARNING: BUILD_TAG = '$(BUILD_TAG)' — reset to '' in plugin/version.py for a clean release ***"
+	@echo "  *** WARNING: BUILD_TAG = '$(BUILD_TAG)' — reset to '' in nelson_mcp/version.py for a clean release ***"
 	@echo ""
 endif
 	@echo "Building $(OXT_NAME).oxt..."
@@ -292,9 +292,9 @@ repack-deploy: repack
 # publisher, minimum version or description silently does not ship — the build
 # reports success and bundles the previous file. Version bumps touch
 # version.py, which is why releases picked it up anyway and hid this.
-MANIFEST_SOURCES = $(wildcard plugin/modules/*/module.yaml) \
-                   $(wildcard plugin/modules/*/*/module.yaml) \
-                   plugin/plugin.yaml plugin/version.py \
+MANIFEST_SOURCES = $(wildcard nelson_mcp/modules/*/module.yaml) \
+                   $(wildcard nelson_mcp/modules/*/*/module.yaml) \
+                   nelson_mcp/plugin.yaml nelson_mcp/version.py \
                    extension/description.xml.tpl
 
 manifest: build/generated/Addons.xcu
@@ -425,7 +425,7 @@ check-setup:
 check-ext:
 	@unopkg list 2>&1 | head -10
 	@echo "---"
-	@$(PYTHON) -c "from plugin._manifest import MODULES; print('Manifest OK: %d modules, %d with config' % (len(MODULES), len([m for m in MODULES if m.get('config')])))"
+	@$(PYTHON) -c "from nelson_mcp._manifest import MODULES; print('Manifest OK: %d modules, %d with config' % (len(MODULES), len([m for m in MODULES if m.get('config')])))"
 
 test:
 	uv run --extra dev pytest
@@ -507,7 +507,7 @@ set-config:
 	@echo "Usage: make deploy NELSON_SET_CONFIG=\"mcp.port=9000,mcp.host=0.0.0.0\""
 	@echo ""
 	@echo "Available config keys (module.key = default):"
-	@$(PYTHON) -c "from plugin._manifest import MODULES; \
+	@$(PYTHON) -c "from nelson_mcp._manifest import MODULES; \
 	[print('  %s.%s = %s' % (m['name'], k, v.get('default',''))) \
 	 for m in MODULES for k,v in m.get('config',{}).items()]"
 
