@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-29
+
+Writer template fields are read, kept and set by name; the Python package
+is renamed so Nelson can sit next to other extensions of its family; Calc
+reads dates and decimal commas correctly.
+
 ### Added
 
 - **Writer template fields** (GitHub #62): input fields and user
