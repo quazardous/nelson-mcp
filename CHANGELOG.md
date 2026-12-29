@@ -17,6 +17,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- **`calc_query` date filters matched every row or none** (PR #65, by
+  mschmicking): an ISO date in `where` was compared as text with the
+  serial number Calc stores. ISO dates are now converted with the
+  document's NullDate; a filter that can only give a wrong answer against
+  a column of numbers or dates (`>= '01.12.2026'`) answers
+  `invalid_query`, and a number and a text no longer have an order.
+  `=` on a date matches that exact moment, so a row with a time of day is
+  not equal to the bare date: select a day with `>=` and `<`.
+- **`calc_import_csv` lost decimal commas** (PR #65): `1.234,56` stayed
+  text and `1.234` became 1.234. The decimal separator is worked out per
+  column (new optional `decimal_separator`), a column mixing both is
+  refused before anything is written, ISO and `DD.MM.YYYY` dates become
+  real dates, and `01.12.2026;Rent;-1.200,50` splits at the semicolons.
+  Behaviour change: ISO dates in a CSV used to stay text, and a quoted
+  `"1,5"` in a comma-separated file is now 1.5.
+
 - **The tool reference page (`/api/tools`) listed 26 tools out of 137**
   (reported in GitHub #62): it asked for the tools of no document type,
   which are only those that need no document. It now documents every tool.

@@ -6,7 +6,7 @@ Workarounds for LLM quirks when interacting with LibreOffice tools.
 
 LLMs are inconsistent with CSV delimiters. Since Calc uses semicolons (`;`) for formula arguments, models often use them for CSV data too.
 
-**Workaround**: `calc_import_csv` auto-detects the delimiter by peeking at the first few lines. If semicolons outnumber commas, it switches to `;`.
+**Workaround**: `calc_import_csv` auto-detects the delimiter from the first line. If that has both semicolons and commas (`01.12.2026;Rent;-1.200,50`), it takes `;` when that splits every row into the same number of columns.
 
 ## Calc: semicolon splitting in range writes
 

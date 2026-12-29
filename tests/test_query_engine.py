@@ -78,3 +78,55 @@ def test_errors_say_what_is_allowed(kwargs, message):
 def test_limit_is_capped():
     res = run_query(H, ROWS * 300, limit=5000)
     assert res["returned"] == 1000
+
+
+# 46327 = 2026-11-01, 46357 = 2026-12-01, 46387 = 2026-12-31
+DATED = [[46327.0, "Rent", -1200.5], [46357.0, "Rent", -1200.5],
+         [46357.604, "Food", -20.0], [46387.0, "Food", -30.0]]
+
+
+def _dated(op, value, rows=DATED, **kw):
+    return run_query(["Date", "What", "Amount"], rows, where=[
+        {"column": "Date", "op": op, "value": value}], **kw)["matched"]
+
+
+@pytest.mark.parametrize("op, value, matched", [
+    (">=", "2026-12-01", 3), ("<", "2026-12-01", 1), ("=", "2026-12-01", 1),
+    ("!=", "2026-12-01", 3), (">", "2026-12-01 14:00", 2), (">=", 46357, 3),
+    ("in", ["2026-11-01", "2026-12-31"], 2),
+])
+def test_iso_dates_compare_with_date_cells(op, value, matched):
+    assert _dated(op, value) == matched
+
+
+def test_dates_follow_the_null_date_of_the_document():
+    rows = [[r[0] - 1462] + r[1:] for r in DATED]
+    assert _dated(">=", "2026-12-01", rows, null_date=(1904, 1, 1)) == 3
+
+
+@pytest.mark.parametrize("op, value", [
+    (">=", "01.12.2026"), ("=", "01.12.2026"), ("<", "12/01/2026"),
+    ("contains", "2026-12"), (">", "last month"), ("in", ["01.12.2026"]),
+])
+def test_a_date_that_cannot_match_is_refused(op, value):
+    with pytest.raises(QueryError, match="YYYY-MM-DD"):
+        _dated(op, value)
+
+
+def test_dates_stored_as_text():
+    rows = [["2026-11-30", "", 1.0], ["2026-12-01", "", 1.0],
+            ["01.12.2026", "", 1.0], [46357.0, "", 1.0]]
+    assert _dated(">=", "2026-12-01", rows) == 2
+
+
+def test_text_has_no_order_against_a_number():
+    rows = [["", "", "1.234,56"], ["", "", 200.0], ["", "", 5.0]]
+    res = run_query(["Date", "What", "Amount"], rows, where=[
+        {"column": "Amount", "op": ">", "value": 100}])
+    assert res["matched"] == 1
+
+
+def test_text_filters_still_work_in_mixed_columns():
+    rows = [["2026-12-A", "", 1.0], [7.0, "", 1.0]]
+    assert _dated("contains", "2026-12", rows) == 1
+    assert _dated("=", "n/a", rows) == 0
